@@ -13,6 +13,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ArchiveRestore,
   ArrowLeft,
+  AudioLines,
   Check,
   CircleAlert,
   CircleCheck,
@@ -42,7 +43,6 @@ import {
   Star,
   Sun,
   Trash,
-  Type,
   Upload,
   User,
   Vault as VaultIcon,
@@ -63,7 +63,7 @@ type Entry = {
   notes: string;
   favorite: boolean;
 };
-type Tool = "passwords" | "text" | "settings";
+type Tool = "passwords" | "audio" | "settings";
 type PasswordPane = Entry | "generator";
 type Notice = { text: string; error?: boolean } | null;
 type HelloStatus = { available: boolean; enabled: boolean };
@@ -311,12 +311,12 @@ function Vault({ onLock }: { onLock: () => void }) {
             <span>{t("passwords")}</span>
           </button>
           <button
-            className={tool === "text" && tune ? "nav glitch-hit" : "nav"}
-            aria-current={tool === "text"}
-            onClick={() => open("text")}
+            className={tool === "audio" && tune ? "nav glitch-hit" : "nav"}
+            aria-current={tool === "audio"}
+            onClick={() => open("audio")}
           >
-            <Type />
-            <span>{t("textTool")}</span>
+            <AudioLines />
+            <span>{t("audioTool")}</span>
           </button>
         </nav>
         <div className="sidebar-footer">
@@ -338,10 +338,10 @@ function Vault({ onLock }: { onLock: () => void }) {
         <div className={tune ? `stage tune tune-${tune.kind} hue-${tune.hue}` : "stage"}>
           {tool === "passwords" ? (
             <Passwords dirty={dirty} />
-          ) : tool === "text" ? (
+          ) : tool === "audio" ? (
             <div className="pane">
-              <h2>{t("textTool")}</h2>
-              <TextTool />
+              <h2>{t("audioTool")}</h2>
+              <AudioTool />
             </div>
           ) : (
             <div className="pane">
@@ -925,22 +925,124 @@ function Generator({ onUse }: { onUse?: (password: string) => void }) {
   );
 }
 
-function TextTool() {
+type Transcript = {
+  language: string;
+  probability: number;
+  duration: number;
+  segments: { start: number; end: number; text: string }[];
+};
+type AudioLang = "auto" | "es" | "en";
+
+function clock(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const rest = (seconds - minutes * 60).toFixed(2).padStart(5, "0");
+  return `${minutes}:${rest}`;
+}
+
+function AudioTool() {
   const { t } = useI18n();
-  const [text, setText] = useState("");
-  const lines = text === "" ? 0 : text.split("\n").length;
-  const words = text.trim() === "" ? 0 : text.trim().split(/\s+/).length;
+  const [file, setFile] = useState("");
+  const [lang, setLang] = useState<AudioLang>("auto");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [transcript, setTranscript] = useState<Transcript | null>(null);
+  const name = file.split(/[/\\]/).pop() ?? file;
+  const lines =
+    transcript?.segments.map((segment) => `${clock(segment.start)}–${clock(segment.end)} ${segment.text}`).join("\n") ?? "";
+
+  async function pick() {
+    try {
+      const path = await invoke<string | null>("pick_audio");
+      if (!path) return;
+      setFile(path);
+      setTranscript(null);
+      setNotice(null);
+    } catch (err) {
+      setNotice({ text: String(err), error: true });
+    }
+  }
+
+  async function run() {
+    setBusy(true);
+    setNotice(null);
+    try {
+      setTranscript(await invoke<Transcript>("transcribe_audio", { path: file, lang }));
+    } catch (err) {
+      setTranscript(null);
+      setNotice({ text: String(err), error: true });
+    }
+    setBusy(false);
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(lines);
+      toast(t("transcriptCopied"));
+    } catch (err) {
+      setNotice({ text: String(err), error: true });
+    }
+  }
 
   return (
-    <section className="panel" aria-label={t("textTool")}>
-      <h3>{t("textTool")}</h3>
-      <p className="muted">{t("textToolHint")}</p>
-      <div className="field">
-        <textarea rows={8} aria-label={t("textTool")} value={text} onChange={(e) => setText(e.target.value)} />
+    <section className="panel" aria-label={t("audioTool")}>
+      <h3>
+        <AudioLines />
+        {t("audioTool")}
+      </h3>
+      <p className="muted">{t("audioToolHint")}</p>
+      <div className="row">
+        <button type="button" onClick={pick} disabled={busy}>
+          <Upload />
+          {t("chooseAudio")}
+        </button>
+        {file && (
+          <span className="file-name" title={file}>
+            {name}
+          </span>
+        )}
       </div>
-      <p className="muted">
-        {t("characters")} {text.length} · {t("words")} {words} · {t("lines")} {lines}
-      </p>
+      <div className="segmented" role="radiogroup" aria-label={t("language")}>
+        {(["auto", "es", "en"] as const).map((value) => (
+          <label key={value} className="segment">
+            <input type="radio" name="audio-lang" checked={lang === value} disabled={busy} onChange={() => setLang(value)} />
+            {value === "auto" ? t("autoLang") : value === "es" ? "Español" : "English"}
+          </label>
+        ))}
+      </div>
+      <div className="row">
+        <button type="button" className="primary" onClick={run} disabled={busy || !file}>
+          {busy ? <LoaderCircle className="spin" /> : <AudioLines />}
+          {busy ? t("transcribing") : t("transcribe")}
+        </button>
+        {lines && (
+          <button type="button" onClick={copy} disabled={busy}>
+            <Copy />
+            {t("copyTranscript")}
+          </button>
+        )}
+      </div>
+      <Message notice={notice} />
+      {transcript && (
+        <>
+          <p className="muted">
+            {transcript.language} · {transcript.probability}% · {clock(transcript.duration)}
+          </p>
+          {transcript.segments.length === 0 ? (
+            <p className="muted">{t("noSpeech")}</p>
+          ) : (
+            <ol className="transcript">
+              {transcript.segments.map((segment, index) => (
+                <li key={index}>
+                  <time>
+                    {clock(segment.start)}–{clock(segment.end)}
+                  </time>
+                  <span>{segment.text}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
+      )}
     </section>
   );
 }
