@@ -1,0 +1,50 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "R.A.B.I.D.S",
+  "version": "0.1.0",
+  "identifier": "com.rabids.app",
+  "build": {
+    "beforeDevCommand": "bun run dev",
+    "devUrl": "http://localhost:1430",
+    "beforeBuildCommand": "bun run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "R.A.B.I.D.S",
+        "width": 960,
+        "height": 640,
+        "minWidth": 380,
+        "minHeight": 420,
+        "visible": false,
+        "generalAutofillEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "publisher": "Giacomo Baldessari",
+    "shortDescription": "Personal tools with a local vault",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "wix": {
+        "language": "en-US",
+        "upgradeCode": "e2f6f53c-e7e1-48a9-897b-93d20a062d8b"
+      },
+      "nsis": {
+        "languages": ["English"]
+      }
+    }
+  }
+}

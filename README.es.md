@@ -1,0 +1,77 @@
+# R.A.B.I.D.S
+
+[English](README.md)
+
+![Logo de R.A.B.I.D.S](src-tauri/icons/128x128.png)
+
+Gestor de contraseñas para Windows, con un panel para herramientas personales.
+La bóveda se queda en tu equipo: sin cuenta, sin servidor y sin internet.
+
+![Licencia GPL v3](https://img.shields.io/badge/licencia-GPL_v3-7C5CFF)
+![Plataforma Windows](https://img.shields.io/badge/plataforma-Windows-2F6FEB)
+![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB)
+![React](https://img.shields.io/badge/React-19-61DAFB)
+
+## Funciones
+
+| Bóveda cifrada | Generador | Windows Hello |
+| --- | --- | --- |
+| Título, usuario, contraseña, sitio y notas. Cada entrada se cifra completa antes de tocar el disco. | Contraseñas aleatorias del sistema, con la longitud y los caracteres que elijas, y una estimación de fortaleza. | Desbloqueo con PIN, huella o rostro. La contraseña maestra sigue funcionando. |
+
+| Copias | Importar | Sesión |
+| --- | --- | --- |
+| Un backup `.arca` cifrado, para restaurar en otro equipo o combinar con la bóveda abierta. | CSV de Chrome, Edge, Firefox, Bitwarden, KeePass y 1Password. | Queda abierta 7 días y sigue así después de apagar el equipo. Bloquear la cierra. |
+
+Tema claro, oscuro o el de Windows. `F11` pone la ventana en pantalla completa.
+El idioma sigue el de Windows y se puede cambiar en Ajustes.
+
+## Cómo está hecha
+
+La ventana es WebView2. La interfaz, en React y TypeScript, pide datos con comandos de Tauri. Rust cifra, descifra y responde. La lista solo muestra título, usuario y sitio: la contraseña y las notas aparecen al abrir la entrada.
+
+| Carpeta | Qué hay |
+| --- | --- |
+| `src/` | Interfaz. No guarda claves. |
+| `src-tauri/src/lib.rs` | Bóveda, cifrado y generador. |
+| `src-tauri/src/platform.rs` | Windows Hello y la sesión de 7 días. |
+
+La bóveda es un archivo SQLite en `%APPDATA%\com.rabids.app\rabids.db`. Al desbloquearla, la clave queda sellada para tu usuario de Windows y caduca a los 7 días; abrir la app renueva ese plazo. Copiar solo el archivo no alcanza para abrirla en otro equipo. Si olvidás la contraseña maestra, no hay forma de recuperarla.
+
+## Cifrado
+
+1. Al crear la bóveda, R.A.B.I.D.S genera una clave aleatoria de 32 bytes. Con ella cifra cada entrada con XChaCha20-Poly1305. El nonce viaja delante del texto cifrado y no se repite.
+2. La contraseña maestra no se guarda. Argon2id (64 MiB, 3 pasadas, paralelismo 4) y una sal de 16 bytes derivan la clave que envuelve a la anterior. Cambiar la contraseña maestra solo vuelve a envolver esos 32 bytes.
+
+La tabla de metadatos admite una sola fila, así que una bóveda nueva no puede pisar la que ya existe. El material de clave se borra de memoria al soltarlo.
+
+Windows Hello es opcional. Una clave del TPM firma un desafío, y de esa firma se deriva el sobre de la clave de la bóveda. Cada desbloqueo pide el PIN, la huella o el rostro. Desactivarlo borra el sobre y la clave del TPM.
+
+## Portapapeles
+
+Lo que copiás queda fuera del historial de Windows y de la sincronización en la nube. Se borra a los 30 segundos, al bloquear la bóveda y al cerrar la app. Si el proceso muere antes, el texto puede seguir en el portapapeles.
+
+## Desarrollo
+
+Hace falta Bun, Rust con las herramientas de MSVC y WebView2, que Windows 11 ya incluye.
+
+```bash
+bun install
+bun run tauri dev
+```
+
+```bash
+cd src-tauri
+cargo test
+```
+
+`bun run tauri build` genera el MSI y el instalador NSIS. Los iconos salen de `app-icon.svg`:
+
+```bash
+bunx tauri icon app-icon.svg
+```
+
+## Licencia
+
+Software libre bajo la [GNU GPL v3](LICENSE), solo la versión 3. Se puede usar, estudiar, modificar y compartir. Quien distribuya una versión modificada tiene que publicar el código bajo la misma licencia.
+
+Copyright © 2026 Giacomo Baldessari.
