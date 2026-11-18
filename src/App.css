@@ -504,6 +504,67 @@ input[type="range"] {
   color: var(--success);
 }
 
+/* Boot splash. The bar fills, then the screen fades and the vault is already underneath. */
+
+.boot-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background:
+    radial-gradient(520px 280px at 50% 42%, var(--glow), transparent 70%),
+    var(--bg);
+  animation: boot-out 0.35s ease 1.45s both;
+}
+
+.boot-screen h1 {
+  margin: 0;
+  font-size: 34px;
+}
+
+.boot-screen .glitch::before,
+.boot-screen .glitch::after {
+  background: var(--bg);
+}
+
+.boot-screen .boot {
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.boot-bar {
+  width: min(220px, 60vw);
+  height: 3px;
+  background: repeating-linear-gradient(90deg, var(--border) 0 8px, transparent 8px 11px);
+}
+
+.boot-bar::after {
+  content: "";
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(90deg, var(--accent) 0 8px, transparent 8px 11px);
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: boot-fill 1.35s var(--ease) forwards;
+}
+
+@keyframes boot-fill {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes boot-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
 /* Unlock screen */
 
 .unlock-screen {

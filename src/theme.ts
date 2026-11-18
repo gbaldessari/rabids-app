@@ -32,5 +32,9 @@ export function applyTheme(pref: ThemePref) {
     onScheme = paint;
     media.addEventListener("change", onScheme);
   }
-  return getCurrentWindow().setTheme(pref === "system" ? null : pref);
+  try {
+    return getCurrentWindow().setTheme(pref === "system" ? null : pref);
+  } catch {
+    return Promise.resolve();
+  }
 }

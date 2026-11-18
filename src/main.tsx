@@ -13,5 +13,13 @@ applyTheme(savedTheme())
         <App />
       </React.StrictMode>,
     );
-    requestAnimationFrame(() => requestAnimationFrame(() => getCurrentWindow().show()));
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        try {
+          void getCurrentWindow().show();
+        } catch {
+          // The preview has no Tauri window. The app still paints.
+        }
+      }),
+    );
   });
