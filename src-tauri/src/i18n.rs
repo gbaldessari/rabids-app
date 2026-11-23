@@ -7,5 +7,10 @@ pub fn set_english(english: bool) {
 }
 
 pub fn tr(es: &'static str, en: &'static str) -> String {
-    if ENGLISH.load(Ordering::Relaxed) { en } else { es }.to_string()
+    if ENGLISH.load(Ordering::Relaxed) {
+        en
+    } else {
+        es
+    }
+    .to_string()
 }

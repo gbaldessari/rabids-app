@@ -394,6 +394,11 @@ input[type="range"] {
   color: var(--text);
 }
 
+.segment:has(input:disabled) {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .segment:has(input:checked) svg {
   color: var(--accent-text);
 }
@@ -807,6 +812,10 @@ main {
   animation: term-on 0.22s step-end;
 }
 
+.pane[hidden] {
+  display: none;
+}
+
 .stage {
   display: flex;
   flex: 1;
@@ -1078,6 +1087,20 @@ main {
   color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+
+.meter {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--border);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s var(--ease);
 }
 
 .entry > .panel {

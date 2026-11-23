@@ -1,5 +1,6 @@
-import { ButtonHTMLAttributes, useEffect, useState } from "react";
+import { ButtonHTMLAttributes, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ArrowLeft,
@@ -8,6 +9,8 @@ import {
   CircleAlert,
   CircleCheck,
   Copy,
+  Download,
+  FolderOpen,
   Languages,
   LoaderCircle,
   LucideProvider,
@@ -24,7 +27,7 @@ import { I18nProvider, useI18n } from "./i18n";
 import { applyTheme, savedTheme, ThemePref } from "./theme";
 import "./App.css";
 
-type Tool = "passwords" | "audio" | "settings";
+type Tool = "passwords" | "audio" | "download" | "settings";
 type Notice = { text: string; error?: boolean } | null;
 type GeneratorOptions = {
   length: number;
@@ -42,7 +45,15 @@ const THEME_OPTIONS = [
 ] as const;
 const LANG_OPTIONS = ["system", "es", "en"] as const;
 const toast = (text: string) => window.dispatchEvent(new CustomEvent("rabids-toast", { detail: text }));
+const inApp = () => "__TAURI_INTERNALS__" in window;
+function commandError(err: unknown, outside: string) {
+  return inApp() ? String(err) : outside;
+}
 const BOOT_MS = 1800;
+const DOWNLOAD_DIR = "rabids-download-dir";
+const VIDEO_QUALITIES = ["best", "1080", "720", "480"] as const;
+const AUDIO_QUALITIES = ["best", "192", "128", "96"] as const;
+type DownloadProgress = { percent: number; speed: string; eta: string; total: string; note: string };
 
 export default function App() {
   const [booting, setBooting] = useState(
@@ -136,6 +147,14 @@ function Shell() {
             <AudioLines />
             <span>{t("audioTool")}</span>
           </button>
+          <button
+            className={tool === "download" && tune ? "nav glitch-hit" : "nav"}
+            aria-current={tool === "download"}
+            onClick={() => open("download")}
+          >
+            <Download />
+            <span>{t("downloadTool")}</span>
+          </button>
         </nav>
         <div className="sidebar-footer">
           <button className="nav" title={t("settings")} aria-current={tool === "settings"} onClick={() => open("settings")}>
@@ -160,11 +179,15 @@ function Shell() {
               <h2>{t("audioTool")}</h2>
               <AudioTool />
             </div>
-          ) : (
+          ) : tool === "settings" ? (
             <div className="pane">
               <Settings />
             </div>
-          )}
+          ) : null}
+          <div className="pane" hidden={tool !== "download"}>
+            <h2>{t("downloadTool")}</h2>
+            <DownloadTool />
+          </div>
         </div>
       </main>
     </div>
@@ -320,7 +343,7 @@ function AudioTool() {
       setTranscript(null);
       setNotice(null);
     } catch (err) {
-      setNotice({ text: String(err), error: true });
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
     }
   }
 
@@ -331,7 +354,7 @@ function AudioTool() {
       setTranscript(await invoke<Transcript>("transcribe_audio", { path: file, lang }));
     } catch (err) {
       setTranscript(null);
-      setNotice({ text: String(err), error: true });
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
     }
     setBusy(false);
   }
@@ -341,7 +364,7 @@ function AudioTool() {
       await navigator.clipboard.writeText(lines);
       toast(t("transcriptCopied"));
     } catch (err) {
-      setNotice({ text: String(err), error: true });
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
     }
   }
 
@@ -399,6 +422,202 @@ function AudioTool() {
             </ol>
           )}
         </>
+      )}
+    </section>
+  );
+}
+
+function progressLabel(progress: DownloadProgress | null, downloading: string, finishing: string) {
+  if (!progress) return downloading;
+  if (progress.note === "finish") return finishing;
+  return [progress.percent + "%", progress.speed, progress.eta, progress.total].filter(Boolean).join(" · ");
+}
+
+function DownloadTool() {
+  const { t } = useI18n();
+  const [url, setUrl] = useState("");
+  const [dir, setDir] = useState(() => localStorage.getItem(DOWNLOAD_DIR) ?? "");
+  const [audio, setAudio] = useState(false);
+  const [quality, setQuality] = useState("best");
+  const qualities = audio ? AUDIO_QUALITIES : VIDEO_QUALITIES;
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<DownloadProgress | null>(null);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [saved, setSaved] = useState("");
+  const folder = dir.split(/[/\\]/).pop() ?? dir;
+  const name = saved.split(/[/\\]/).pop() ?? saved;
+  const running = useRef(false);
+
+  useEffect(() => {
+    if (localStorage.getItem(DOWNLOAD_DIR)) return;
+    invoke<string>("default_download_dir")
+      .then((path) => {
+        setDir((current) => {
+          if (current) return current;
+          localStorage.setItem(DOWNLOAD_DIR, path);
+          return path;
+        });
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    let unlisten = () => {};
+    let dead = false;
+    listen<DownloadProgress>("download-progress", (event) => setProgress(event.payload)).then(
+      (fn) => {
+        if (dead) fn();
+        else unlisten = fn;
+      },
+      () => {},
+    );
+    return () => {
+      dead = true;
+      unlisten();
+    };
+  }, []);
+
+  async function pick() {
+    try {
+      const path = await invoke<string | null>("pick_download_dir", { current: dir || null });
+      if (!path) return;
+      localStorage.setItem(DOWNLOAD_DIR, path);
+      setDir(path);
+    } catch (err) {
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+    }
+  }
+
+  async function run() {
+    if (running.current || !url.trim() || !dir) return;
+    running.current = true;
+    setBusy(true);
+    setProgress(null);
+    setNotice(null);
+    setSaved("");
+    try {
+      const path = await invoke<string>("download_media", { url, dir, audio, quality });
+      setSaved(path);
+      setNotice({ text: t("downloaded") });
+    } catch (err) {
+      const text = commandError(err, t("desktopOnly"));
+      setNotice({ text, error: text !== t("downloadCancelled") });
+    } finally {
+      running.current = false;
+      setBusy(false);
+      setProgress(null);
+    }
+  }
+
+  async function show() {
+    try {
+      await invoke("show_in_folder", { path: saved });
+    } catch (err) {
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+    }
+  }
+
+  return (
+    <section className="panel" aria-label={t("downloadTool")}>
+      <div className="field">
+        <input
+          aria-label={t("mediaUrl")}
+          placeholder="https://"
+          value={url}
+          disabled={busy}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          onChange={(e) => setUrl(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !busy && url.trim() && dir) void run();
+          }}
+        />
+      </div>
+      <div className="segmented" role="radiogroup" aria-label={t("downloadTool")}>
+        {([false, true] as const).map((value) => (
+          <label key={String(value)} className="segment">
+            <input
+              type="radio"
+              name="download-kind"
+              checked={audio === value}
+              disabled={busy}
+              onChange={() => {
+                setAudio(value);
+                const next = value ? AUDIO_QUALITIES : VIDEO_QUALITIES;
+                if (!next.some((item) => item === quality)) setQuality("best");
+              }}
+            />
+            {value ? t("audioOnly") : t("video")}
+          </label>
+        ))}
+      </div>
+      <div className="segmented" role="radiogroup" aria-label={t("quality")}>
+        {qualities.map((value) => (
+          <label key={value} className="segment">
+            <input
+              type="radio"
+              name="download-quality"
+              checked={quality === value}
+              disabled={busy}
+              onChange={() => setQuality(value)}
+            />
+            {value === "best" ? t("bestQuality") : audio ? `${value}k` : `${value}p`}
+          </label>
+        ))}
+      </div>
+      <div className="row">
+        <button type="button" onClick={pick} disabled={busy}>
+          <FolderOpen />
+          {t("chooseFolder")}
+        </button>
+        {dir && (
+          <span className="file-name" title={dir}>
+            {folder}
+          </span>
+        )}
+      </div>
+      <div className="row">
+        {busy ? (
+          <button type="button" onClick={() => void invoke("cancel_download").catch(() => {})}>
+            {t("cancel")}
+          </button>
+        ) : (
+          <button type="button" className="primary" onClick={() => void run()} disabled={!url.trim() || !dir}>
+            <Download />
+            {t("download")}
+          </button>
+        )}
+      </div>
+      {busy && (
+        <>
+          <div className="row">
+            <LoaderCircle className="spin" />
+            <span className="muted">{progressLabel(progress, t("downloading"), t("finishing"))}</span>
+          </div>
+          <div
+            className="meter"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress?.percent ?? 0}
+            aria-label={t("downloading")}
+          >
+            <span style={{ width: `${progress?.percent ?? 0}%` }} />
+          </div>
+        </>
+      )}
+      <Message notice={notice} />
+      {saved && (
+        <div className="row">
+          <span className="file-name" title={saved}>
+            {name}
+          </span>
+          <button type="button" onClick={show} disabled={busy}>
+            <FolderOpen />
+            {t("showFile")}
+          </button>
+        </div>
       )}
     </section>
   );
