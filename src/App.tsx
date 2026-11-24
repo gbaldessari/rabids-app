@@ -1,5 +1,5 @@
-import { ButtonHTMLAttributes, useEffect, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { ButtonHTMLAttributes, PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
@@ -10,6 +10,7 @@ import {
   CircleCheck,
   Copy,
   Download,
+  FileAudio,
   FolderOpen,
   Languages,
   LoaderCircle,
@@ -17,17 +18,24 @@ import {
   Monitor,
   Moon,
   Palette,
+  Maximize,
+  Minimize,
+  Pause,
+  Play,
   RefreshCw,
+  Scissors,
   Settings as SettingsIcon,
   Sun,
   Upload,
+  Volume2,
+  VolumeX,
   WandSparkles,
 } from "lucide-react";
 import { I18nProvider, useI18n } from "./i18n";
 import { applyTheme, savedTheme, ThemePref } from "./theme";
 import "./App.css";
 
-type Tool = "passwords" | "audio" | "download" | "settings";
+type Tool = "passwords" | "audio" | "download" | "cut" | "extract" | "settings";
 type Notice = { text: string; error?: boolean } | null;
 type GeneratorOptions = {
   length: number;
@@ -53,6 +61,7 @@ const BOOT_MS = 1800;
 const DOWNLOAD_DIR = "rabids-download-dir";
 const VIDEO_QUALITIES = ["best", "1080", "720", "480"] as const;
 const AUDIO_QUALITIES = ["best", "192", "128", "96"] as const;
+type DownloadKind = "video" | "audio" | "torrent";
 type DownloadProgress = { percent: number; speed: string; eta: string; total: string; note: string };
 
 export default function App() {
@@ -129,15 +138,31 @@ function Shell() {
             R.A.B.I.D.S
           </span>
         </div>
-        <p className="section-label">{t("tools")}</p>
         <nav aria-label={t("tools")} className="list">
+          <p className="section-label">{t("mediaGroup")}</p>
           <button
-            className={tool === "passwords" && tune ? "nav glitch-hit" : "nav"}
-            aria-current={tool === "passwords"}
-            onClick={() => open("passwords")}
+            className={tool === "download" && tune ? "nav glitch-hit" : "nav"}
+            aria-current={tool === "download"}
+            onClick={() => open("download")}
           >
-            <WandSparkles />
-            <span>{t("generator")}</span>
+            <Download />
+            <span>{t("downloadTool")}</span>
+          </button>
+          <button
+            className={tool === "cut" && tune ? "nav glitch-hit" : "nav"}
+            aria-current={tool === "cut"}
+            onClick={() => open("cut")}
+          >
+            <Scissors />
+            <span>{t("cutTool")}</span>
+          </button>
+          <button
+            className={tool === "extract" && tune ? "nav glitch-hit" : "nav"}
+            aria-current={tool === "extract"}
+            onClick={() => open("extract")}
+          >
+            <FileAudio />
+            <span>{t("extractTool")}</span>
           </button>
           <button
             className={tool === "audio" && tune ? "nav glitch-hit" : "nav"}
@@ -147,13 +172,14 @@ function Shell() {
             <AudioLines />
             <span>{t("audioTool")}</span>
           </button>
+          <p className="section-label">{t("keysGroup")}</p>
           <button
-            className={tool === "download" && tune ? "nav glitch-hit" : "nav"}
-            aria-current={tool === "download"}
-            onClick={() => open("download")}
+            className={tool === "passwords" && tune ? "nav glitch-hit" : "nav"}
+            aria-current={tool === "passwords"}
+            onClick={() => open("passwords")}
           >
-            <Download />
-            <span>{t("downloadTool")}</span>
+            <WandSparkles />
+            <span>{t("generator")}</span>
           </button>
         </nav>
         <div className="sidebar-footer">
@@ -178,6 +204,16 @@ function Shell() {
             <div className="pane">
               <h2>{t("audioTool")}</h2>
               <AudioTool />
+            </div>
+          ) : tool === "cut" ? (
+            <div className="pane">
+              <h2>{t("cutTool")}</h2>
+              <CutTool />
+            </div>
+          ) : tool === "extract" ? (
+            <div className="pane">
+              <h2>{t("extractTool")}</h2>
+              <ExtractTool />
             </div>
           ) : tool === "settings" ? (
             <div className="pane">
@@ -427,9 +463,10 @@ function AudioTool() {
   );
 }
 
-function progressLabel(progress: DownloadProgress | null, downloading: string, finishing: string) {
+function progressLabel(progress: DownloadProgress | null, downloading: string, finishing: string, searching: string) {
   if (!progress) return downloading;
   if (progress.note === "finish") return finishing;
+  if (progress.note === "search") return searching;
   return [progress.percent + "%", progress.speed, progress.eta, progress.total].filter(Boolean).join(" · ");
 }
 
@@ -437,9 +474,9 @@ function DownloadTool() {
   const { t } = useI18n();
   const [url, setUrl] = useState("");
   const [dir, setDir] = useState(() => localStorage.getItem(DOWNLOAD_DIR) ?? "");
-  const [audio, setAudio] = useState(false);
+  const [kind, setKind] = useState<DownloadKind>("video");
   const [quality, setQuality] = useState("best");
-  const qualities = audio ? AUDIO_QUALITIES : VIDEO_QUALITIES;
+  const qualities = kind === "audio" ? AUDIO_QUALITIES : VIDEO_QUALITIES;
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<DownloadProgress | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
@@ -488,6 +525,17 @@ function DownloadTool() {
     }
   }
 
+  async function pickFile() {
+    try {
+      const path = await invoke<string | null>("pick_torrent");
+      if (!path) return;
+      setUrl(path);
+      setNotice(null);
+    } catch (err) {
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+    }
+  }
+
   async function run() {
     if (running.current || !url.trim() || !dir) return;
     running.current = true;
@@ -496,7 +544,7 @@ function DownloadTool() {
     setNotice(null);
     setSaved("");
     try {
-      const path = await invoke<string>("download_media", { url, dir, audio, quality });
+      const path = await invoke<string>("download_media", { url, dir, kind, quality });
       setSaved(path);
       setNotice({ text: t("downloaded") });
     } catch (err) {
@@ -522,7 +570,7 @@ function DownloadTool() {
       <div className="field">
         <input
           aria-label={t("mediaUrl")}
-          placeholder="https://"
+          placeholder={kind === "torrent" ? "magnet:?xt=urn:btih:…" : "https://"}
           value={url}
           disabled={busy}
           autoCapitalize="off"
@@ -535,23 +583,30 @@ function DownloadTool() {
         />
       </div>
       <div className="segmented" role="radiogroup" aria-label={t("downloadTool")}>
-        {([false, true] as const).map((value) => (
-          <label key={String(value)} className="segment">
+        {(
+          [
+            ["video", t("video")],
+            ["audio", t("audioOnly")],
+            ["torrent", t("torrent")],
+          ] as const
+        ).map(([value, label]) => (
+          <label key={value} className="segment">
             <input
               type="radio"
               name="download-kind"
-              checked={audio === value}
+              checked={kind === value}
               disabled={busy}
               onChange={() => {
-                setAudio(value);
-                const next = value ? AUDIO_QUALITIES : VIDEO_QUALITIES;
-                if (!next.some((item) => item === quality)) setQuality("best");
+                setKind(value);
+                const next = value === "audio" ? AUDIO_QUALITIES : VIDEO_QUALITIES;
+                if (value !== "torrent" && !next.some((item) => item === quality)) setQuality("best");
               }}
             />
-            {value ? t("audioOnly") : t("video")}
+            {label}
           </label>
         ))}
       </div>
+      {kind !== "torrent" && (
       <div className="segmented" role="radiogroup" aria-label={t("quality")}>
         {qualities.map((value) => (
           <label key={value} className="segment">
@@ -562,10 +617,19 @@ function DownloadTool() {
               disabled={busy}
               onChange={() => setQuality(value)}
             />
-            {value === "best" ? t("bestQuality") : audio ? `${value}k` : `${value}p`}
+            {value === "best" ? t("bestQuality") : kind === "audio" ? `${value}k` : `${value}p`}
           </label>
         ))}
       </div>
+      )}
+      {kind === "torrent" && (
+        <div className="row">
+          <button type="button" onClick={() => void pickFile()} disabled={busy}>
+            <FolderOpen />
+            {t("chooseTorrent")}
+          </button>
+        </div>
+      )}
       <div className="row">
         <button type="button" onClick={pick} disabled={busy}>
           <FolderOpen />
@@ -593,7 +657,9 @@ function DownloadTool() {
         <>
           <div className="row">
             <LoaderCircle className="spin" />
-            <span className="muted">{progressLabel(progress, t("downloading"), t("finishing"))}</span>
+            <span className="muted">
+              {progressLabel(progress, t("downloading"), t("finishing"), t("searching"))}
+            </span>
           </div>
           <div
             className="meter"
@@ -614,6 +680,515 @@ function DownloadTool() {
             {name}
           </span>
           <button type="button" onClick={show} disabled={busy}>
+            <FolderOpen />
+            {t("showFile")}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function clockShort(seconds: number) {
+  const total = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = total % 60;
+  if (hours > 0) return `${hours}:${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
+  return `${minutes}:${String(rest).padStart(2, "0")}`;
+}
+
+function stamp(seconds: number) {
+  const total = Math.max(0, seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = (total - hours * 3600 - minutes * 60).toFixed(2).padStart(5, "0");
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
+}
+
+function markSeconds(input: string) {
+  const text = input.trim();
+  if (!text || text.startsWith("-")) return null;
+  const parts = text.split(":");
+  if (parts.length > 3 || parts.some((part) => part === "")) return null;
+  const nums = parts.map(Number);
+  if (nums.some((value) => !Number.isFinite(value) || value < 0)) return null;
+  for (let index = 0; index < nums.length; index++) {
+    const last = index + 1 === nums.length;
+    if (!last && !Number.isInteger(nums[index])) return null;
+    if (!last && index + 2 === nums.length && nums[index] >= 60) return null;
+    if (last && nums.length > 1 && nums[index] >= 60) return null;
+  }
+  if (nums.length === 1) return nums[0];
+  if (nums.length === 2) return nums[0] * 60 + nums[1];
+  return nums[0] * 3600 + nums[1] * 60 + nums[2];
+}
+
+function Timeline({
+  duration,
+  start,
+  end,
+  now,
+  disabled,
+  label,
+  onStart,
+  onEnd,
+  onSeek,
+}: {
+  duration: number;
+  start: number;
+  end: number;
+  now: number;
+  disabled: boolean;
+  label: string;
+  onStart: (seconds: number) => void;
+  onEnd: (seconds: number) => void;
+  onSeek: (seconds: number) => void;
+}) {
+  const bar = useRef<HTMLDivElement>(null);
+  const drag = useRef<"start" | "end" | "seek" | null>(null);
+  const pct = (seconds: number) => `${duration ? (Math.min(duration, Math.max(0, seconds)) / duration) * 100 : 0}%`;
+
+  function secondsAt(event: ReactPointerEvent) {
+    const rect = bar.current!.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    return ratio * duration;
+  }
+
+  function apply(mode: "start" | "end" | "seek", time: number) {
+    if (mode === "start") onStart(Math.max(0, Math.min(time, end - 0.05)));
+    else if (mode === "end") onEnd(Math.min(duration, Math.max(time, start + 0.05)));
+    else onSeek(Math.max(0, Math.min(duration, time)));
+  }
+
+  function down(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!duration || disabled) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const px = (seconds: number) => (seconds / duration) * rect.width;
+    const mode = Math.abs(x - px(start)) <= 14 ? "start" : Math.abs(x - px(end)) <= 14 ? "end" : "seek";
+    drag.current = mode;
+    apply(mode, secondsAt(event));
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // The pointer is already gone. The move events still update the range.
+    }
+  }
+
+  return (
+    <div
+      className="timeline"
+      ref={bar}
+      role="group"
+      aria-label={label}
+      onPointerDown={down}
+      onPointerMove={(event) => {
+        if (drag.current) apply(drag.current, secondsAt(event));
+      }}
+      onPointerUp={() => {
+        drag.current = null;
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+      }}
+    >
+      <span className="timeline-range" style={{ left: pct(start), width: pct(Math.max(0, end - start)) }} />
+      <span className="timeline-play" style={{ left: pct(now) }} />
+      <span className="timeline-knob" style={{ left: pct(start) }} />
+      <span className="timeline-knob" style={{ left: pct(end) }} />
+    </div>
+  );
+}
+
+function ExtractTool() {
+  const { t } = useI18n();
+  const [file, setFile] = useState("");
+  const [format, setFormat] = useState<"m4a" | "mp3">("m4a");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [saved, setSaved] = useState("");
+  const name = file.split(/[/\\]/).pop() ?? file;
+  const savedName = saved.split(/[/\\]/).pop() ?? saved;
+
+  async function pick() {
+    try {
+      const path = await invoke<string | null>("pick_video");
+      if (!path) return;
+      setFile(path);
+      setSaved("");
+      setNotice(null);
+    } catch (err) {
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+    }
+  }
+
+  async function run() {
+    setBusy(true);
+    setNotice(null);
+    setSaved("");
+    try {
+      const path = await invoke<string>("extract_audio", { path: file, format });
+      setSaved(path);
+      setNotice({ text: t("audioSaved") });
+    } catch (err) {
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+    }
+    setBusy(false);
+  }
+
+  async function show() {
+    try {
+      await invoke("show_in_folder", { path: saved });
+    } catch (err) {
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+    }
+  }
+
+  return (
+    <section className="panel" aria-label={t("extractTool")}>
+      <div className="row">
+        <button type="button" onClick={() => void pick()} disabled={busy}>
+          <Upload />
+          {t("chooseVideo")}
+        </button>
+        {file && (
+          <span className="file-name" title={file}>
+            {name}
+          </span>
+        )}
+      </div>
+      <div className="segmented" role="radiogroup" aria-label={t("extractTool")}>
+        {(["m4a", "mp3"] as const).map((value) => (
+          <label key={value} className="segment">
+            <input
+              type="radio"
+              name="extract-format"
+              checked={format === value}
+              disabled={busy}
+              onChange={() => setFormat(value)}
+            />
+            {value}
+          </label>
+        ))}
+      </div>
+      <div className="row">
+        <button type="button" className="primary" onClick={() => void run()} disabled={busy || !file}>
+          {busy ? <LoaderCircle className="spin" /> : <FileAudio />}
+          {busy ? t("extracting") : t("extractTool")}
+        </button>
+      </div>
+      <Message notice={notice} />
+      {saved && (
+        <div className="row">
+          <span className="file-name" title={saved}>
+            {savedName}
+          </span>
+          <button type="button" onClick={() => void show()} disabled={busy}>
+            <FolderOpen />
+            {t("showFile")}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function CutTool() {
+  const { t } = useI18n();
+  const [file, setFile] = useState("");
+  const [start, setStart] = useState("0:00");
+  const [end, setEnd] = useState("");
+  const [duration, setDuration] = useState(0);
+  const [now, setNow] = useState(0);
+  const [previewError, setPreviewError] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [volume, setVolume] = useState(1);
+  const [full, setFull] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [saved, setSaved] = useState("");
+  const media = useRef<HTMLMediaElement | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const name = file.split(/[/\\]/).pop() ?? file;
+  const savedName = saved.split(/[/\\]/).pop() ?? saved;
+  const startSec = markSeconds(start);
+  const endSec = markSeconds(end);
+  const from = startSec == null ? 0 : Math.min(duration || startSec, Math.max(0, startSec));
+  const to = endSec == null ? duration : Math.min(duration || endSec, Math.max(from, endSec));
+  const video = /\.(mp4|mkv|mov|avi|m4v|webm)$/i.test(file);
+  let src = "";
+  if (file) {
+    try {
+      src = convertFileSrc(file);
+    } catch {
+      src = "";
+    }
+  }
+
+  function place(seconds: number) {
+    const el = media.current;
+    if (!el) return;
+    el.currentTime = seconds;
+    setNow(seconds);
+  }
+
+  function attach(node: HTMLMediaElement | null) {
+    media.current = node;
+    if (node) node.volume = volume;
+  }
+
+  function onPlay() {
+    const el = media.current;
+    if (el && (el.currentTime < from || el.currentTime >= to)) el.currentTime = from;
+    setPlaying(true);
+  }
+
+  function onTime() {
+    const el = media.current;
+    if (!el) return;
+    if (to > from && el.currentTime >= to) {
+      el.pause();
+      el.currentTime = to;
+    }
+    setNow(el.currentTime);
+  }
+
+  async function toggle() {
+    const el = media.current;
+    if (!el) return;
+    if (el.paused) await el.play().catch(() => {});
+    else el.pause();
+  }
+
+  function changeVolume(value: number) {
+    setVolume(value);
+    const el = media.current;
+    if (!el) return;
+    el.volume = value;
+    el.muted = value === 0;
+  }
+
+  async function toggleFullscreen() {
+    const el = stage.current;
+    if (!el) return;
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await el.requestFullscreen();
+  }
+
+  useEffect(() => {
+    const sync = () => setFull(document.fullscreenElement === stage.current);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+
+  const playLabel = playing ? t("pause") : t("play");
+  const readout = `${clockShort(now)} / ${clockShort(duration)}`;
+
+  async function pick() {
+    try {
+      const path = await invoke<string | null>("pick_media");
+      if (!path) return;
+      setFile(path);
+      setSaved("");
+      setStart("0:00");
+      setNow(0);
+      setPlaying(false);
+      setPreviewError(false);
+      setNotice(null);
+      const seconds = await invoke<number>("media_duration", { path });
+      setDuration(seconds);
+      setEnd(stamp(seconds));
+    } catch (err) {
+      setDuration(0);
+      setEnd("");
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+    }
+  }
+
+  async function run() {
+    setBusy(true);
+    setNotice(null);
+    setSaved("");
+    try {
+      const path = await invoke<string>("cut_media", { path: file, start, end });
+      setSaved(path);
+      setNotice({ text: t("clipSaved") });
+    } catch (err) {
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+    }
+    setBusy(false);
+  }
+
+  async function show() {
+    try {
+      await invoke("show_in_folder", { path: saved });
+    } catch (err) {
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+    }
+  }
+
+  return (
+    <section className="panel" aria-label={t("cutTool")}>
+      <div className="row">
+        <button type="button" onClick={() => void pick()} disabled={busy}>
+          <Upload />
+          {t("chooseMedia")}
+        </button>
+        {file && (
+          <span className="file-name" title={file}>
+            {name}
+          </span>
+        )}
+      </div>
+      {duration > 0 && <p className="muted">{t("mediaLength", { time: stamp(duration) })}</p>}
+      {previewError && <p className="muted">{t("noPreview")}</p>}
+      {src && !previewError && video && (
+        <div className="terminal" ref={stage}>
+          <video
+            className="preview"
+            src={src}
+            preload="metadata"
+            ref={attach}
+            onError={() => setPreviewError(true)}
+            onPlay={onPlay}
+            onPause={() => setPlaying(false)}
+            onTimeUpdate={onTime}
+          />
+          <div className="terminal-bar">
+            <button type="button" className="transport" aria-label={playLabel} title={playLabel} onClick={() => void toggle()} disabled={busy}>
+              {playing ? <Pause /> : <Play />}
+            </button>
+            <button
+              type="button"
+              className="transport"
+              aria-label={full ? t("leaveFullscreen") : t("fullscreen")}
+              title={full ? t("leaveFullscreen") : t("fullscreen")}
+              onClick={() => void toggleFullscreen()}
+            >
+              {full ? <Minimize /> : <Maximize />}
+            </button>
+            <label className="volume">
+              <button
+                type="button"
+                className="transport"
+                aria-label={t("volume")}
+                title={t("volume")}
+                onClick={() => changeVolume(volume === 0 ? 1 : 0)}
+              >
+                {volume === 0 ? <VolumeX /> : <Volume2 />}
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={volume}
+                aria-label={t("volume")}
+                onChange={(e) => changeVolume(Number(e.target.value))}
+              />
+            </label>
+            <span className="readout">{readout}</span>
+          </div>
+          {duration > 0 && (
+            <Timeline
+              duration={duration}
+              start={from}
+              end={Math.max(from, to)}
+              now={now}
+              disabled={busy}
+              label={t("timeline")}
+              onStart={(seconds) => setStart(stamp(seconds))}
+              onEnd={(seconds) => setEnd(stamp(seconds))}
+              onSeek={place}
+            />
+          )}
+        </div>
+      )}
+      {src && !previewError && !video && duration > 0 && (
+        <div className="deck">
+          <button type="button" className="transport" aria-label={playLabel} title={playLabel} onClick={() => void toggle()} disabled={busy}>
+            {playing ? <Pause /> : <Play />}
+          </button>
+          <div className="deck-track">
+            <span className="readout">{readout}</span>
+            <Timeline
+              duration={duration}
+              start={from}
+              end={Math.max(from, to)}
+              now={now}
+              disabled={busy}
+              label={t("timeline")}
+              onStart={(seconds) => setStart(stamp(seconds))}
+              onEnd={(seconds) => setEnd(stamp(seconds))}
+              onSeek={place}
+            />
+          </div>
+          <audio
+            src={src}
+            preload="metadata"
+            ref={attach}
+            onError={() => setPreviewError(true)}
+            onPlay={onPlay}
+            onPause={() => setPlaying(false)}
+            onTimeUpdate={onTime}
+          />
+        </div>
+      )}
+      {duration > 0 && (!src || previewError) && (
+        <Timeline
+          duration={duration}
+          start={from}
+          end={Math.max(from, to)}
+          now={now}
+          disabled={busy}
+          label={t("timeline")}
+          onStart={(seconds) => setStart(stamp(seconds))}
+          onEnd={(seconds) => setEnd(stamp(seconds))}
+          onSeek={place}
+        />
+      )}
+      <div className="row">
+        <label className="mark">
+          <span>{t("cutFrom")}</span>
+          <div className="field">
+            <input
+              aria-label={t("cutFrom")}
+              placeholder="0:00"
+              value={start}
+              disabled={busy}
+              spellCheck={false}
+              onChange={(e) => setStart(e.target.value)}
+            />
+          </div>
+        </label>
+        <label className="mark">
+          <span>{t("cutTo")}</span>
+          <div className="field">
+            <input
+              aria-label={t("cutTo")}
+              placeholder="0:00"
+              value={end}
+              disabled={busy}
+              spellCheck={false}
+              onChange={(e) => setEnd(e.target.value)}
+            />
+          </div>
+        </label>
+      </div>
+      <div className="row">
+        <button type="button" className="primary" onClick={() => void run()} disabled={busy || !file || !end.trim()}>
+          {busy ? <LoaderCircle className="spin" /> : <Scissors />}
+          {busy ? t("cutting") : t("cutTool")}
+        </button>
+      </div>
+      <Message notice={notice} />
+      {saved && (
+        <div className="row">
+          <span className="file-name" title={saved}>
+            {savedName}
+          </span>
+          <button type="button" onClick={() => void show()} disabled={busy}>
             <FolderOpen />
             {t("showFile")}
           </button>

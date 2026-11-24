@@ -1,5 +1,7 @@
+mod cut;
 mod i18n;
 mod platform;
+mod torrent;
 
 use std::{
     io::{BufRead, BufReader, Read},
@@ -288,13 +290,36 @@ fn default_download_dir() -> Result<String, String> {
 }
 
 #[tauri::command]
+async fn pick_torrent(window: WebviewWindow) -> Result<Option<String>, String> {
+    let Some(path) = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .add_filter(i18n::tr("Torrent", "Torrent"), &["torrent"])
+        .blocking_pick_file()
+    else {
+        return Ok(None);
+    };
+    Ok(Some(
+        path.into_path()
+            .map_err(err)?
+            .to_string_lossy()
+            .into_owned(),
+    ))
+}
+
+#[tauri::command]
 async fn download_media(
     app: AppHandle,
     url: String,
     dir: String,
-    audio: bool,
+    kind: String,
     quality: String,
 ) -> Result<String, String> {
+    if kind == "torrent" {
+        return torrent::download(&app, &url, &dir).await;
+    }
+    let audio = kind == "audio";
     tauri::async_runtime::spawn_blocking(move || run_download(&app, &url, &dir, audio, &quality))
         .await
         .map_err(err)?
@@ -302,14 +327,16 @@ async fn download_media(
 
 #[tauri::command]
 fn show_in_folder(path: String) -> Result<(), String> {
-    let file = PathBuf::from(&path);
-    if !file.is_file() {
+    let target = PathBuf::from(&path);
+    if !target.exists() {
         return Err(i18n::tr("No se encontró el archivo", "File not found"));
     }
     #[cfg(windows)]
     {
-        Command::new("explorer")
-            .arg(format!("/select,\"{}\"", file.display()))
+        use std::os::windows::process::CommandExt;
+        // Explorer parses its own command line. A normal argv quote makes it open the wrong folder.
+        Command::new("explorer.exe")
+            .raw_arg(format!("/select,\"{}\"", explorer_path(&target)))
             .spawn()
             .map_err(err)?;
         return Ok(());
@@ -319,6 +346,17 @@ fn show_in_folder(path: String) -> Result<(), String> {
         "No se pudo abrir la carpeta",
         "Could not open the folder",
     ))
+}
+
+/// `canonicalize` adds `\\?\`, which Explorer does not open.
+fn explorer_path(path: &Path) -> String {
+    let canon = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let text = canon.to_string_lossy().replace('/', "\\");
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else {
+        text.trim_start_matches(r"\\?\").to_string()
+    }
 }
 
 fn run_download(
@@ -764,7 +802,13 @@ pub fn run() {
             copy_to_clipboard,
             pick_audio,
             transcribe_audio,
+            cut::pick_media,
+            cut::media_duration,
+            cut::cut_media,
+            cut::pick_video,
+            cut::extract_audio,
             pick_download_dir,
+            pick_torrent,
             default_download_dir,
             download_media,
             cancel_download,
@@ -836,7 +880,19 @@ mod tests {
         assert_eq!(done.percent, 100);
         assert!(done.eta.is_empty());
         assert!(parse_progress("[download] Destination: a.mp4").is_none());
-        assert!(download_limit(false, "nope").is_err());
+        assert!(
+            torrent::parse("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567").is_ok()
+        );
+        assert!(torrent::parse("https://example.com/a").is_err());
+        assert!(torrent::parse("magnet:?xt=urn:btih:abc def").is_err());
+        assert_eq!(
+            explorer_path(Path::new(r"\\?\C:\Users\a\file.mp4")),
+            r"C:\Users\a\file.mp4"
+        );
+        assert_eq!(
+            explorer_path(Path::new(r"\\?\UNC\server\share\a.mp4")),
+            r"\\server\share\a.mp4"
+        );
         assert!(download_limit(true, "1080").is_err());
         assert_eq!(download_limit(false, "best").unwrap(), None);
         assert_eq!(download_limit(false, "720").unwrap(), Some(720));
