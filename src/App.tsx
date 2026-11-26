@@ -1,9 +1,11 @@
-import { ButtonHTMLAttributes, PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
+import { ButtonHTMLAttributes, PointerEvent as ReactPointerEvent, RefObject, useEffect, useRef, useState } from "react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ArrowLeft,
+  ArrowRightLeft,
   AudioLines,
   Check,
   CircleAlert,
@@ -31,11 +33,12 @@ import {
   VolumeX,
   WandSparkles,
 } from "lucide-react";
+import { dropHits, firstAccepted } from "./dropHit";
 import { I18nProvider, useI18n } from "./i18n";
 import { applyTheme, savedTheme, ThemePref } from "./theme";
 import "./App.css";
 
-type Tool = "passwords" | "audio" | "download" | "cut" | "extract" | "settings";
+type Tool = "passwords" | "audio" | "download" | "cut" | "extract" | "convert" | "settings";
 type Notice = { text: string; error?: boolean } | null;
 type GeneratorOptions = {
   length: number;
@@ -61,6 +64,15 @@ const BOOT_MS = 1800;
 const DOWNLOAD_DIR = "rabids-download-dir";
 const VIDEO_QUALITIES = ["best", "1080", "720", "480"] as const;
 const AUDIO_QUALITIES = ["best", "192", "128", "96"] as const;
+const VIDEO_FORMATS = ["mp4", "mkv", "webm"] as const;
+const AUDIO_FORMATS = ["m4a", "mp3", "opus", "flac"] as const;
+const AUDIO_OUT = ["m4a", "mp3", "opus", "flac", "wav"] as const;
+const IMAGE_FORMATS = ["jpg", "png", "webp"] as const;
+const AUDIO_EXT = ["ogg", "opus", "mp3", "wav", "m4a", "webm", "flac"] as const;
+const VIDEO_EXT = ["mp4", "mkv", "mov", "webm", "avi", "m4v"] as const;
+const MEDIA_EXT = ["mp4", "mkv", "mov", "webm", "avi", "m4v", "ogg", "opus", "mp3", "wav", "m4a", "flac"] as const;
+const CONVERT_EXT = [...MEDIA_EXT, "jpg", "jpeg", "png", "webp", "gif", "bmp"] as const;
+const TORRENT_EXT = ["torrent"] as const;
 type DownloadKind = "video" | "audio" | "torrent";
 type DownloadProgress = { percent: number; speed: string; eta: string; total: string; note: string };
 
@@ -119,12 +131,24 @@ function Shell() {
   const [tune, setTune] = useState<{ kind: number; hue: number } | null>(null);
   const [view, setView] = useState<"list" | "detail">("list");
 
+  useEffect(() => {
+    const block = (event: DragEvent) => {
+      if ([...(event.dataTransfer?.types ?? [])].includes("Files")) event.preventDefault();
+    };
+    window.addEventListener("dragover", block);
+    window.addEventListener("drop", block);
+    return () => {
+      window.removeEventListener("dragover", block);
+      window.removeEventListener("drop", block);
+    };
+  }, []);
+
   const open = (next: Tool) => {
     setTool(next);
     setView("detail");
     setTune((prev) => {
-      let kind = Math.floor(Math.random() * 5);
-      if (prev && kind === prev.kind) kind = (kind + 1) % 5;
+      let kind = Math.floor(Math.random() * 15);
+      if (prev && kind === prev.kind) kind = (kind + 1) % 15;
       return { kind, hue: ((prev?.hue ?? -1) + 1) % 5 };
     });
   };
@@ -163,6 +187,14 @@ function Shell() {
           >
             <FileAudio />
             <span>{t("extractTool")}</span>
+          </button>
+          <button
+            className={tool === "convert" && tune ? "nav glitch-hit" : "nav"}
+            aria-current={tool === "convert"}
+            onClick={() => open("convert")}
+          >
+            <ArrowRightLeft />
+            <span>{t("convertTool")}</span>
           </button>
           <button
             className={tool === "audio" && tune ? "nav glitch-hit" : "nav"}
@@ -214,6 +246,11 @@ function Shell() {
             <div className="pane">
               <h2>{t("extractTool")}</h2>
               <ExtractTool />
+            </div>
+          ) : tool === "convert" ? (
+            <div className="pane">
+              <h2>{t("convertTool")}</h2>
+              <ConvertTool />
             </div>
           ) : tool === "settings" ? (
             <div className="pane">
@@ -354,6 +391,112 @@ type Transcript = {
 };
 type AudioLang = "auto" | "es" | "en";
 
+function rootZoom() {
+  const root = document.getElementById("root");
+  const zoom = Number.parseFloat(root ? getComputedStyle(root).getPropertyValue("zoom") : "");
+  return Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+}
+
+function useFileDrop(
+  zone: RefObject<HTMLElement | null>,
+  exts: readonly string[],
+  onFile: (path: string) => void,
+  onReject: () => void,
+  enabled: boolean,
+) {
+  const [hot, setHot] = useState(false);
+  const file = useRef(onFile);
+  const reject = useRef(onReject);
+  const kinds = useRef(exts);
+  const armed = useRef(false);
+  file.current = onFile;
+  reject.current = onReject;
+  kinds.current = exts;
+
+  useEffect(() => {
+    const el = zone.current;
+    if (!el || !enabled) return;
+    const over = (event: DragEvent) => {
+      if (![...(event.dataTransfer?.types ?? [])].includes("Files")) return;
+      event.preventDefault();
+      setHot(true);
+    };
+    const leave = (event: DragEvent) => {
+      const next = event.relatedTarget;
+      if (next instanceof Node && el.contains(next)) return;
+      setHot(false);
+    };
+    const drop = (event: DragEvent) => {
+      event.preventDefault();
+      setHot(false);
+      const dropped = event.dataTransfer?.files?.[0] as (File & { path?: string }) | undefined;
+      if (!dropped) return;
+      const path = firstAccepted([dropped.path || dropped.name], kinds.current);
+      if (path) file.current(path);
+      else reject.current();
+    };
+    el.addEventListener("dragenter", over);
+    el.addEventListener("dragover", over);
+    el.addEventListener("dragleave", leave);
+    el.addEventListener("drop", drop);
+    return () => {
+      el.removeEventListener("dragenter", over);
+      el.removeEventListener("dragover", over);
+      el.removeEventListener("dragleave", leave);
+      el.removeEventListener("drop", drop);
+      setHot(false);
+    };
+  }, [enabled, zone]);
+
+  useEffect(() => {
+    if (!enabled || !inApp()) return;
+    let webview;
+    try {
+      webview = getCurrentWebview();
+    } catch {
+      return;
+    }
+    let unlisten = () => {};
+    let dead = false;
+    webview
+      .onDragDropEvent((event) => {
+        const el = zone.current;
+        if (!el || dead) return;
+        const payload = event.payload;
+        if (payload.type === "leave") {
+          armed.current = false;
+          setHot(false);
+          return;
+        }
+        const inside = dropHits(el.getBoundingClientRect(), payload.position, window.devicePixelRatio, rootZoom());
+        if (payload.type === "enter") armed.current = firstAccepted(payload.paths, kinds.current) !== null;
+        if (payload.type !== "drop") {
+          setHot(armed.current && inside);
+          return;
+        }
+        armed.current = false;
+        setHot(false);
+        if (!inside) return;
+        const path = firstAccepted(payload.paths, kinds.current);
+        if (path) file.current(path);
+        else reject.current();
+      })
+      .then(
+        (fn) => {
+          if (dead) fn();
+          else unlisten = fn;
+        },
+        () => {},
+      );
+    return () => {
+      dead = true;
+      unlisten();
+    };
+  }, [enabled, zone]);
+
+  return hot;
+}
+
 function clock(seconds: number) {
   const minutes = Math.floor(seconds / 60);
   const rest = (seconds - minutes * 60).toFixed(2).padStart(5, "0");
@@ -370,14 +513,21 @@ function AudioTool() {
   const name = file.split(/[/\\]/).pop() ?? file;
   const lines =
     transcript?.segments.map((segment) => `${clock(segment.start)}–${clock(segment.end)} ${segment.text}`).join("\n") ?? "";
+  const zone = useRef<HTMLElement>(null);
+
+  function take(path: string) {
+    setFile(path);
+    setTranscript(null);
+    setNotice(null);
+  }
+
+  const hot = useFileDrop(zone, AUDIO_EXT, take, () => setNotice({ text: t("wrongFile"), error: true }), !busy);
 
   async function pick() {
     try {
       const path = await invoke<string | null>("pick_audio");
       if (!path) return;
-      setFile(path);
-      setTranscript(null);
-      setNotice(null);
+      take(path);
     } catch (err) {
       setNotice({ text: commandError(err, t("desktopOnly")), error: true });
     }
@@ -405,7 +555,7 @@ function AudioTool() {
   }
 
   return (
-    <section className="panel" aria-label={t("audioTool")}>
+    <section ref={zone} className={hot ? "panel drop-hot" : "panel"} aria-label={t("audioTool")}>
       <div className="row">
         <button type="button" onClick={pick} disabled={busy}>
           <Upload />
@@ -476,7 +626,9 @@ function DownloadTool() {
   const [dir, setDir] = useState(() => localStorage.getItem(DOWNLOAD_DIR) ?? "");
   const [kind, setKind] = useState<DownloadKind>("video");
   const [quality, setQuality] = useState("best");
+  const [container, setContainer] = useState("mp4");
   const qualities = kind === "audio" ? AUDIO_QUALITIES : VIDEO_QUALITIES;
+  const containers = kind === "audio" ? AUDIO_FORMATS : VIDEO_FORMATS;
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<DownloadProgress | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
@@ -484,6 +636,17 @@ function DownloadTool() {
   const folder = dir.split(/[/\\]/).pop() ?? dir;
   const name = saved.split(/[/\\]/).pop() ?? saved;
   const running = useRef(false);
+  const zone = useRef<HTMLElement>(null);
+  const hot = useFileDrop(
+    zone,
+    TORRENT_EXT,
+    (path) => {
+      setUrl(path);
+      setNotice(null);
+    },
+    () => setNotice({ text: t("wrongFile"), error: true }),
+    kind === "torrent" && !busy,
+  );
 
   useEffect(() => {
     if (localStorage.getItem(DOWNLOAD_DIR)) return;
@@ -544,7 +707,7 @@ function DownloadTool() {
     setNotice(null);
     setSaved("");
     try {
-      const path = await invoke<string>("download_media", { url, dir, kind, quality });
+      const path = await invoke<string>("download_media", { url, dir, kind, quality, container });
       setSaved(path);
       setNotice({ text: t("downloaded") });
     } catch (err) {
@@ -566,7 +729,7 @@ function DownloadTool() {
   }
 
   return (
-    <section className="panel" aria-label={t("downloadTool")}>
+    <section ref={zone} className={hot ? "panel drop-hot" : "panel"} aria-label={t("downloadTool")}>
       <div className="field">
         <input
           aria-label={t("mediaUrl")}
@@ -599,7 +762,10 @@ function DownloadTool() {
               onChange={() => {
                 setKind(value);
                 const next = value === "audio" ? AUDIO_QUALITIES : VIDEO_QUALITIES;
+                const boxes = value === "audio" ? AUDIO_FORMATS : VIDEO_FORMATS;
                 if (value !== "torrent" && !next.some((item) => item === quality)) setQuality("best");
+                if (value === "audio" && !boxes.some((item) => item === container)) setContainer("m4a");
+                if (value === "video" && !boxes.some((item) => item === container)) setContainer("mp4");
               }}
             />
             {label}
@@ -618,6 +784,22 @@ function DownloadTool() {
               onChange={() => setQuality(value)}
             />
             {value === "best" ? t("bestQuality") : kind === "audio" ? `${value}k` : `${value}p`}
+          </label>
+        ))}
+      </div>
+      )}
+      {kind !== "torrent" && (
+      <div className="segmented" role="radiogroup" aria-label={t("format")}>
+        {containers.map((value) => (
+          <label key={value} className="segment">
+            <input
+              type="radio"
+              name="download-format"
+              checked={container === value}
+              disabled={busy}
+              onChange={() => setContainer(value)}
+            />
+            {value}
           </label>
         ))}
       </div>
@@ -704,6 +886,34 @@ function stamp(seconds: number) {
   const minutes = Math.floor((total % 3600) / 60);
   const rest = (total - hours * 3600 - minutes * 60).toFixed(2).padStart(5, "0");
   return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
+}
+
+function fileKind(path: string) {
+  const ext = path.split(".").pop()?.toLowerCase() ?? "";
+  if (["mp4", "mkv", "mov", "webm", "avi", "m4v"].includes(ext)) return "video" as const;
+  if (["ogg", "opus", "mp3", "wav", "m4a", "flac"].includes(ext)) return "audio" as const;
+  if (["jpg", "jpeg", "png", "webp", "gif", "bmp"].includes(ext)) return "image" as const;
+  return null;
+}
+
+function formatsFor(kind: "video" | "audio" | "image") {
+  if (kind === "audio") return AUDIO_OUT;
+  if (kind === "image") return IMAGE_FORMATS;
+  return VIDEO_FORMATS;
+}
+
+function sameFormat(path: string) {
+  const kind = fileKind(path) ?? "video";
+  const ext = (path.split(".").pop() ?? "").toLowerCase().replace("jpeg", "jpg");
+  const list = formatsFor(kind);
+  return list.find((item) => item === ext) ?? list[0];
+}
+
+function otherFormat(path: string) {
+  const kind = fileKind(path) ?? "video";
+  const ext = (path.split(".").pop() ?? "").toLowerCase().replace("jpeg", "jpg");
+  const list = formatsFor(kind);
+  return list.find((item) => item !== ext) ?? list[0];
 }
 
 function markSeconds(input: string) {
@@ -810,14 +1020,21 @@ function ExtractTool() {
   const [saved, setSaved] = useState("");
   const name = file.split(/[/\\]/).pop() ?? file;
   const savedName = saved.split(/[/\\]/).pop() ?? saved;
+  const zone = useRef<HTMLElement>(null);
+
+  function take(path: string) {
+    setFile(path);
+    setSaved("");
+    setNotice(null);
+  }
+
+  const hot = useFileDrop(zone, VIDEO_EXT, take, () => setNotice({ text: t("wrongFile"), error: true }), !busy);
 
   async function pick() {
     try {
       const path = await invoke<string | null>("pick_video");
       if (!path) return;
-      setFile(path);
-      setSaved("");
-      setNotice(null);
+      take(path);
     } catch (err) {
       setNotice({ text: commandError(err, t("desktopOnly")), error: true });
     }
@@ -846,7 +1063,7 @@ function ExtractTool() {
   }
 
   return (
-    <section className="panel" aria-label={t("extractTool")}>
+    <section ref={zone} className={hot ? "panel drop-hot" : "panel"} aria-label={t("extractTool")}>
       <div className="row">
         <button type="button" onClick={() => void pick()} disabled={busy}>
           <Upload />
@@ -908,8 +1125,10 @@ function CutTool() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [saved, setSaved] = useState("");
+  const [container, setContainer] = useState("mp4");
   const media = useRef<HTMLMediaElement | null>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const zone = useRef<HTMLElement>(null);
   const name = file.split(/[/\\]/).pop() ?? file;
   const savedName = saved.split(/[/\\]/).pop() ?? saved;
   const startSec = markSeconds(start);
@@ -985,17 +1204,16 @@ function CutTool() {
   const playLabel = playing ? t("pause") : t("play");
   const readout = `${clockShort(now)} / ${clockShort(duration)}`;
 
-  async function pick() {
+  async function take(path: string) {
+    setFile(path);
+    setContainer(sameFormat(path));
+    setSaved("");
+    setStart("0:00");
+    setNow(0);
+    setPlaying(false);
+    setPreviewError(false);
+    setNotice(null);
     try {
-      const path = await invoke<string | null>("pick_media");
-      if (!path) return;
-      setFile(path);
-      setSaved("");
-      setStart("0:00");
-      setNow(0);
-      setPlaying(false);
-      setPreviewError(false);
-      setNotice(null);
       const seconds = await invoke<number>("media_duration", { path });
       setDuration(seconds);
       setEnd(stamp(seconds));
@@ -1006,12 +1224,24 @@ function CutTool() {
     }
   }
 
+  const hot = useFileDrop(zone, MEDIA_EXT, (path) => void take(path), () => setNotice({ text: t("wrongFile"), error: true }), !busy);
+
+  async function pick() {
+    try {
+      const path = await invoke<string | null>("pick_media");
+      if (!path) return;
+      await take(path);
+    } catch (err) {
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+    }
+  }
+
   async function run() {
     setBusy(true);
     setNotice(null);
     setSaved("");
     try {
-      const path = await invoke<string>("cut_media", { path: file, start, end });
+      const path = await invoke<string>("cut_media", { path: file, start, end, format: container });
       setSaved(path);
       setNotice({ text: t("clipSaved") });
     } catch (err) {
@@ -1029,7 +1259,7 @@ function CutTool() {
   }
 
   return (
-    <section className="panel" aria-label={t("cutTool")}>
+    <section ref={zone} className={hot ? "panel drop-hot" : "panel"} aria-label={t("cutTool")}>
       <div className="row">
         <button type="button" onClick={() => void pick()} disabled={busy}>
           <Upload />
@@ -1176,10 +1406,131 @@ function CutTool() {
           </div>
         </label>
       </div>
+      {file && (
+        <div className="segmented" role="radiogroup" aria-label={t("format")}>
+          {(video ? VIDEO_FORMATS : AUDIO_OUT).map((value) => (
+            <label key={value} className="segment">
+              <input
+                type="radio"
+                name="cut-format"
+                checked={container === value}
+                disabled={busy}
+                onChange={() => setContainer(value)}
+              />
+              {value}
+            </label>
+          ))}
+        </div>
+      )}
       <div className="row">
         <button type="button" className="primary" onClick={() => void run()} disabled={busy || !file || !end.trim()}>
           {busy ? <LoaderCircle className="spin" /> : <Scissors />}
           {busy ? t("cutting") : t("cutTool")}
+        </button>
+      </div>
+      <Message notice={notice} />
+      {saved && (
+        <div className="row">
+          <span className="file-name" title={saved}>
+            {savedName}
+          </span>
+          <button type="button" onClick={() => void show()} disabled={busy}>
+            <FolderOpen />
+            {t("showFile")}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ConvertTool() {
+  const { t } = useI18n();
+  const [file, setFile] = useState("");
+  const [format, setFormat] = useState("mp4");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [saved, setSaved] = useState("");
+  const name = file.split(/[/\\]/).pop() ?? file;
+  const savedName = saved.split(/[/\\]/).pop() ?? saved;
+  const kind = fileKind(file);
+  const formats = formatsFor(kind ?? "video");
+  const zone = useRef<HTMLElement>(null);
+
+  function take(path: string) {
+    setFile(path);
+    setFormat(otherFormat(path));
+    setSaved("");
+    setNotice(null);
+  }
+
+  const hot = useFileDrop(zone, CONVERT_EXT, take, () => setNotice({ text: t("wrongFile"), error: true }), !busy);
+
+  async function pick() {
+    try {
+      const path = await invoke<string | null>("pick_convert");
+      if (!path) return;
+      take(path);
+    } catch (err) {
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+    }
+  }
+
+  async function run() {
+    setBusy(true);
+    setNotice(null);
+    setSaved("");
+    try {
+      const path = await invoke<string>("convert_media", { path: file, format });
+      setSaved(path);
+      setNotice({ text: t("converted") });
+    } catch (err) {
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+    }
+    setBusy(false);
+  }
+
+  async function show() {
+    try {
+      await invoke("show_in_folder", { path: saved });
+    } catch (err) {
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+    }
+  }
+
+  return (
+    <section ref={zone} className={hot ? "panel drop-hot" : "panel"} aria-label={t("convertTool")}>
+      <div className="row">
+        <button type="button" onClick={() => void pick()} disabled={busy}>
+          <Upload />
+          {t("chooseMedia")}
+        </button>
+        {file && (
+          <span className="file-name" title={file}>
+            {name}
+          </span>
+        )}
+      </div>
+      {file && (
+        <div className="segmented" role="radiogroup" aria-label={t("format")}>
+          {formats.map((value) => (
+            <label key={value} className="segment">
+              <input
+                type="radio"
+                name="convert-format"
+                checked={format === value}
+                disabled={busy}
+                onChange={() => setFormat(value)}
+              />
+              {value}
+            </label>
+          ))}
+        </div>
+      )}
+      <div className="row">
+        <button type="button" className="primary" onClick={() => void run()} disabled={busy || !file}>
+          {busy ? <LoaderCircle className="spin" /> : <ArrowRightLeft />}
+          {busy ? t("converting") : t("convertTool")}
         </button>
       </div>
       <Message notice={notice} />

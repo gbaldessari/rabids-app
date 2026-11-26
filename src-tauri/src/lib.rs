@@ -315,14 +315,17 @@ async fn download_media(
     dir: String,
     kind: String,
     quality: String,
+    container: String,
 ) -> Result<String, String> {
     if kind == "torrent" {
         return torrent::download(&app, &url, &dir).await;
     }
     let audio = kind == "audio";
-    tauri::async_runtime::spawn_blocking(move || run_download(&app, &url, &dir, audio, &quality))
-        .await
-        .map_err(err)?
+    tauri::async_runtime::spawn_blocking(move || {
+        run_download(&app, &url, &dir, audio, &quality, &container)
+    })
+    .await
+    .map_err(err)?
 }
 
 #[tauri::command]
@@ -365,10 +368,12 @@ fn run_download(
     dir: &str,
     audio: bool,
     quality: &str,
+    container: &str,
 ) -> Result<String, String> {
     let url = media_url(url)?;
     let folder = Path::new(dir);
     let limit = download_limit(audio, quality)?;
+    let container = download_container(audio, container)?;
     if !folder.is_absolute() || !folder.is_dir() {
         return Err(i18n::tr("Elige una carpeta", "Choose a folder"));
     }
@@ -381,7 +386,7 @@ fn run_download(
     let _guard = DownloadGuard;
     DOWNLOAD_CANCEL.store(false, Ordering::SeqCst);
 
-    let mut child = download_command(url, folder, audio, limit)?
+    let mut child = download_command(url, folder, audio, limit, container)?
         .spawn()
         .map_err(|_| {
             i18n::tr(
@@ -453,7 +458,21 @@ fn download_limit(audio: bool, quality: &str) -> Result<Option<u16>, String> {
     }
 }
 
-fn download_format(audio: bool, limit: Option<u16>, ffmpeg: bool) -> Vec<String> {
+fn download_container(audio: bool, container: &str) -> Result<&'static str, String> {
+    let invalid = || i18n::tr("Formato no válido", "Invalid format");
+    match (audio, container) {
+        (false, "" | "mp4") => Ok("mp4"),
+        (false, "mkv") => Ok("mkv"),
+        (false, "webm") => Ok("webm"),
+        (true, "" | "m4a") => Ok("m4a"),
+        (true, "mp3") => Ok("mp3"),
+        (true, "opus") => Ok("opus"),
+        (true, "flac") => Ok("flac"),
+        _ => Err(invalid()),
+    }
+}
+
+fn download_format(audio: bool, limit: Option<u16>, container: &str, ffmpeg: bool) -> Vec<String> {
     if audio {
         let format = match limit {
             Some(kbps) => format!("ba[abr<={kbps}]/ba/b"),
@@ -461,7 +480,7 @@ fn download_format(audio: bool, limit: Option<u16>, ffmpeg: bool) -> Vec<String>
         };
         let mut args = vec!["-f".to_string(), format];
         if ffmpeg {
-            args.extend(["-x".into(), "--audio-format".into(), "m4a".into()]);
+            args.extend(["-x".into(), "--audio-format".into(), container.into()]);
             if let Some(kbps) = limit {
                 args.extend(["--audio-quality".into(), format!("{kbps}K")]);
             }
@@ -476,7 +495,12 @@ fn download_format(audio: bool, limit: Option<u16>, ffmpeg: bool) -> Vec<String>
     };
     let mut args = vec!["-f".to_string(), format];
     if ffmpeg {
-        args.extend(["--merge-output-format".into(), "mp4".into()]);
+        args.extend([
+            "--merge-output-format".into(),
+            container.into(),
+            "--remux-video".into(),
+            container.into(),
+        ]);
     }
     args
 }
@@ -554,6 +578,7 @@ fn download_command(
     dir: &Path,
     audio: bool,
     height: Option<u16>,
+    container: &str,
 ) -> Result<Command, String> {
     let mut cmd = ytdlp_command()?;
     cmd.args([
@@ -577,7 +602,7 @@ fn download_command(
     if cfg!(windows) {
         cmd.arg("--windows-filenames");
     }
-    cmd.args(download_format(audio, height, ffmpeg_ok()));
+    cmd.args(download_format(audio, height, container, ffmpeg_ok()));
     cmd.arg("--");
     cmd.arg(url);
     cmd.env("PYTHONIOENCODING", "utf-8");
@@ -807,6 +832,8 @@ pub fn run() {
             cut::cut_media,
             cut::pick_video,
             cut::extract_audio,
+            cut::pick_convert,
+            cut::convert_media,
             pick_download_dir,
             pick_torrent,
             default_download_dir,
@@ -897,18 +924,22 @@ mod tests {
         assert_eq!(download_limit(false, "best").unwrap(), None);
         assert_eq!(download_limit(false, "720").unwrap(), Some(720));
         assert_eq!(download_limit(true, "128").unwrap(), Some(128));
-        let audio = download_format(true, Some(128), true);
+        assert_eq!(download_container(false, "webm").unwrap(), "webm");
+        assert_eq!(download_container(true, "opus").unwrap(), "opus");
+        assert!(download_container(false, "avi").is_err());
+        let audio = download_format(true, Some(128), "mp3", true);
         assert!(audio.iter().any(|arg| arg == "--audio-format"));
         assert!(audio.iter().any(|arg| arg.contains("abr<=128")));
+        assert!(audio.iter().any(|arg| arg == "mp3"));
         assert!(audio.iter().any(|arg| arg == "128K"));
-        assert!(!download_format(true, None, false)
+        assert!(!download_format(true, None, "m4a", false)
             .iter()
             .any(|arg| arg.contains("audio")));
-        let hd = download_format(false, Some(720), true);
+        let hd = download_format(false, Some(720), "mkv", true);
         assert!(hd.iter().any(|arg| arg.contains("height<=720")));
-        assert!(hd.iter().any(|arg| arg == "mp4"));
+        assert!(hd.iter().any(|arg| arg == "mkv"));
         assert_eq!(
-            download_format(false, None, false),
+            download_format(false, None, "mp4", false),
             ["-f".to_string(), "b".to_string()]
         );
         assert_eq!(

@@ -849,6 +849,16 @@ main {
 .stage.tune-2 { animation-name: tune-redraw; animation-timing-function: linear; }
 .stage.tune-3 { animation-name: tune-shear; }
 .stage.tune-4 { animation-name: tune-power; animation-timing-function: var(--ease); }
+.stage.tune-5 { animation-name: tune-wipe; animation-timing-function: linear; }
+.stage.tune-6 { animation-name: tune-slash; animation-timing-function: var(--ease); }
+.stage.tune-7 { animation-name: tune-roll; }
+.stage.tune-8 { animation-name: tune-lock; }
+.stage.tune-9 { animation-name: tune-iris; animation-timing-function: var(--ease); }
+.stage.tune-10 { animation-name: tune-hatch; animation-timing-function: var(--ease); }
+.stage.tune-11 { animation-name: tune-corner; animation-timing-function: var(--ease); }
+.stage.tune-12 { animation-name: tune-neon; }
+.stage.tune-13 { animation-name: tune-fold; animation-timing-function: var(--ease); transform-origin: top; }
+.stage.tune-14 { animation-name: tune-blocks; }
 
 .hue-0 { --tear: #ff2a4a; --ghost: #67f7ff; }
 .hue-1 { --tear: #fcee0a; --ghost: #ff2ad4; }
@@ -900,6 +910,67 @@ main {
 .stage.tune-4::after {
   background: linear-gradient(90deg, var(--ghost), #fff, var(--tear));
   animation-name: tune-power-fx;
+}
+
+.stage.tune-5::after {
+  background: linear-gradient(to left, var(--ghost) 2px, var(--tear) 2px, transparent 12%);
+  animation-name: tune-wipe-fx;
+}
+
+.stage.tune-6::after {
+  background: linear-gradient(to left, var(--tear), transparent 25%);
+  animation-name: tune-slash-fx;
+}
+
+.stage.tune-7::after {
+  background: linear-gradient(to top, var(--tear) 3px, var(--ghost) 3px 6px, transparent 6px);
+  animation-name: tune-roll-fx;
+}
+
+.stage.tune-8::after {
+  background:
+    linear-gradient(var(--tear), var(--tear)) left top / 28px 2px no-repeat,
+    linear-gradient(var(--tear), var(--tear)) left top / 2px 28px no-repeat,
+    linear-gradient(var(--ghost), var(--ghost)) right top / 28px 2px no-repeat,
+    linear-gradient(var(--ghost), var(--ghost)) right top / 2px 28px no-repeat,
+    linear-gradient(var(--ghost), var(--ghost)) left bottom / 28px 2px no-repeat,
+    linear-gradient(var(--ghost), var(--ghost)) left bottom / 2px 28px no-repeat,
+    linear-gradient(var(--tear), var(--tear)) right bottom / 28px 2px no-repeat,
+    linear-gradient(var(--tear), var(--tear)) right bottom / 2px 28px no-repeat;
+  animation-name: tune-lock-fx;
+}
+
+.stage.tune-9::after {
+  background: linear-gradient(135deg, var(--tear), transparent 30% 70%, var(--ghost));
+  animation-name: tune-iris-fx;
+}
+
+.stage.tune-10::after {
+  background: linear-gradient(var(--tear), transparent 8%, transparent 92%, var(--ghost));
+  animation-name: tune-hatch-fx;
+}
+
+.stage.tune-11::after {
+  background:
+    linear-gradient(var(--tear), var(--tear)) right top / 2px 100% no-repeat,
+    linear-gradient(var(--ghost), var(--ghost)) left bottom / 100% 2px no-repeat;
+  transform-origin: left top;
+  animation-name: tune-corner-fx;
+}
+
+.stage.tune-12::after {
+  background: var(--tear);
+  animation-name: tune-neon-fx;
+}
+
+.stage.tune-13::after {
+  background: linear-gradient(to top, var(--tear) 2px, var(--ghost) 2px 4px, transparent 30%);
+  animation-name: tune-fold-fx;
+}
+
+.stage.tune-14::after {
+  background: linear-gradient(90deg, var(--tear), var(--ghost));
+  animation-name: tune-blocks-fx;
 }
 
 .vault[data-tool="passwords"] main {
@@ -1064,6 +1135,11 @@ main {
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--panel);
+}
+
+.panel.drop-hot {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
 }
 
 .row .file-name {
@@ -1891,6 +1967,143 @@ input[type="range"] {
   0%,
   25% { opacity: 1; }
   55% { opacity: 0; }
+}
+
+/* Data wipe: left to right, with the beam on the leading edge. */
+@keyframes tune-wipe {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+
+@keyframes tune-wipe-fx {
+  from { opacity: 1; transform: translateX(-100%); }
+  85% { opacity: 1; }
+  to { opacity: 0; transform: none; }
+}
+
+/* Slash: a diagonal cut crosses the frame. The glint travels with the top of the cut. */
+@keyframes tune-slash {
+  from { clip-path: polygon(0 0, 0 0, -25% 100%, 0 100%); }
+  to { clip-path: polygon(0 0, 125% 0, 100% 100%, 0 100%); }
+}
+
+@keyframes tune-slash-fx {
+  from { opacity: 1; transform: translateX(-100%); }
+  70% { opacity: 1; }
+  to { opacity: 0; transform: translateX(25%); }
+}
+
+/* Vertical hold: the frame climbs into place. It only moves up, so it cannot add scroll height. */
+@keyframes tune-roll {
+  0% { opacity: 0.5; transform: translateY(-55%); }
+  20% { opacity: 0.7; transform: translateY(-30%); }
+  40% { opacity: 1; transform: translateY(-14%); }
+  60% { transform: translateY(-5%); }
+  80% { transform: none; }
+}
+
+@keyframes tune-roll-fx {
+  0%,
+  40% { opacity: 1; }
+  60% { opacity: 0.5; }
+  80% { opacity: 0; }
+}
+
+/* Target lock: the frame hunts for size under the brackets. It never scales past 1, same reason as the roll. */
+@keyframes tune-lock {
+  0% { opacity: 0.35; transform: scale(0.9); }
+  20% { opacity: 0.75; transform: scale(0.97); }
+  40% { opacity: 0.5; transform: scale(0.94); }
+  60% { opacity: 1; transform: scale(0.99); }
+  80% { transform: none; }
+}
+
+@keyframes tune-lock-fx {
+  0%,
+  60% { opacity: 1; }
+  80% { opacity: 0; }
+}
+
+/* Iris: a diamond opens from the centre. */
+@keyframes tune-iris {
+  from { clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%); }
+  to { clip-path: polygon(50% -50%, 150% 50%, 50% 150%, -50% 50%); }
+}
+
+@keyframes tune-iris-fx {
+  from { opacity: 0.8; }
+  to { opacity: 0; }
+}
+
+/* Hatch: opens from the horizontal centre line, the blast door turned on its side. */
+@keyframes tune-hatch {
+  from { clip-path: inset(50% 0); }
+  to { clip-path: inset(0); }
+}
+
+@keyframes tune-hatch-fx {
+  from { opacity: 1; transform: scaleY(0); }
+  60% { opacity: 1; }
+  to { opacity: 0; transform: scaleY(1); }
+}
+
+/* Corner unfold: grows out of the top-left corner. The two edge lines scale with the cut. */
+@keyframes tune-corner {
+  from { clip-path: inset(0 100% 100% 0); }
+  to { clip-path: inset(0); }
+}
+
+@keyframes tune-corner-fx {
+  from { opacity: 1; transform: scale(0); }
+  70% { opacity: 1; }
+  to { opacity: 0; transform: none; }
+}
+
+/* Neon strike: the tube catches on the third try. Nothing moves. */
+@keyframes tune-neon {
+  0% { opacity: 0; }
+  12% { opacity: 0.9; }
+  24% { opacity: 0.15; }
+  40% { opacity: 1; }
+  52% { opacity: 0.45; }
+  66% { opacity: 1; }
+}
+
+@keyframes tune-neon-fx {
+  12% { opacity: 0.18; }
+  24% { opacity: 0; }
+  40% { opacity: 0.1; }
+  52% { opacity: 0; }
+}
+
+/* Fold-down panel: hinged on the top edge, it swings away from the viewer, so it only ever looks smaller. */
+@keyframes tune-fold {
+  from { opacity: 0.3; transform: perspective(900px) rotateX(-75deg); }
+  to { opacity: 1; transform: perspective(900px) rotateX(0); }
+}
+
+@keyframes tune-fold-fx {
+  from { opacity: 1; }
+  70% { opacity: 0.6; }
+  to { opacity: 0; }
+}
+
+/* Block load: the frame arrives a third at a time, out of order. */
+@keyframes tune-blocks {
+  0% { clip-path: inset(0 0 0 66%); }
+  20% { clip-path: inset(0 66% 0 0); }
+  40% { clip-path: inset(0 33% 0 33%); }
+  58% { clip-path: inset(0 0 0 33%); }
+  74% { clip-path: inset(0); }
+  88% { clip-path: none; }
+}
+
+@keyframes tune-blocks-fx {
+  0% { opacity: 0.25; }
+  20% { opacity: 0.1; }
+  40% { opacity: 0.25; }
+  58% { opacity: 0.1; }
+  74% { opacity: 0; }
 }
 
 @keyframes nav-glitch {
