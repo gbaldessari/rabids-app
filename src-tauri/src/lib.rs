@@ -317,9 +317,6 @@ async fn download_media(
     quality: String,
     container: String,
 ) -> Result<String, String> {
-    if kind == "torrent" {
-        return torrent::download(&app, &url, &dir).await;
-    }
     let audio = kind == "audio";
     tauri::async_runtime::spawn_blocking(move || {
         run_download(&app, &url, &dir, audio, &quality, &container)
@@ -801,6 +798,10 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             platform::remove_browser_host();
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let _ = torrent::session(&handle).await;
+            });
 
             let window = app
                 .get_webview_window("main")
@@ -836,6 +837,11 @@ pub fn run() {
             cut::convert_media,
             pick_download_dir,
             pick_torrent,
+            torrent::torrent_list,
+            torrent::torrent_add,
+            torrent::torrent_pause,
+            torrent::torrent_resume,
+            torrent::torrent_remove,
             default_download_dir,
             download_media,
             cancel_download,

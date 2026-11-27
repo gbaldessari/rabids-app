@@ -20,14 +20,18 @@ import {
   Monitor,
   Moon,
   Palette,
+  Magnet,
   Maximize,
   Minimize,
   Pause,
   Play,
+  Plus,
   RefreshCw,
   Scissors,
   Settings as SettingsIcon,
+  StickyNote,
   Sun,
+  Trash2,
   Upload,
   Volume2,
   VolumeX,
@@ -35,10 +39,11 @@ import {
 } from "lucide-react";
 import { dropHits, firstAccepted } from "./dropHit";
 import { I18nProvider, useI18n } from "./i18n";
+import { loadNotes, Note, saveNotes } from "./notes";
 import { applyTheme, savedTheme, ThemePref } from "./theme";
 import "./App.css";
 
-type Tool = "passwords" | "audio" | "download" | "cut" | "extract" | "convert" | "settings";
+type Tool = "passwords" | "audio" | "download" | "torrents" | "cut" | "extract" | "convert" | "notes" | "settings";
 type Notice = { text: string; error?: boolean } | null;
 type GeneratorOptions = {
   length: number;
@@ -73,7 +78,8 @@ const VIDEO_EXT = ["mp4", "mkv", "mov", "webm", "avi", "m4v"] as const;
 const MEDIA_EXT = ["mp4", "mkv", "mov", "webm", "avi", "m4v", "ogg", "opus", "mp3", "wav", "m4a", "flac"] as const;
 const CONVERT_EXT = [...MEDIA_EXT, "jpg", "jpeg", "png", "webp", "gif", "bmp"] as const;
 const TORRENT_EXT = ["torrent"] as const;
-type DownloadKind = "video" | "audio" | "torrent";
+const TORRENT_DIR = "rabids-torrent-dir";
+type DownloadKind = "video" | "audio";
 type DownloadProgress = { percent: number; speed: string; eta: string; total: string; note: string };
 
 export default function App() {
@@ -173,6 +179,14 @@ function Shell() {
             <span>{t("downloadTool")}</span>
           </button>
           <button
+            className={tool === "torrents" && tune ? "nav glitch-hit" : "nav"}
+            aria-current={tool === "torrents"}
+            onClick={() => open("torrents")}
+          >
+            <Magnet />
+            <span>{t("torrentTool")}</span>
+          </button>
+          <button
             className={tool === "cut" && tune ? "nav glitch-hit" : "nav"}
             aria-current={tool === "cut"}
             onClick={() => open("cut")}
@@ -213,6 +227,15 @@ function Shell() {
             <WandSparkles />
             <span>{t("generator")}</span>
           </button>
+          <p className="section-label">{t("notesGroup")}</p>
+          <button
+            className={tool === "notes" && tune ? "nav glitch-hit" : "nav"}
+            aria-current={tool === "notes"}
+            onClick={() => open("notes")}
+          >
+            <StickyNote />
+            <span>{t("notesTool")}</span>
+          </button>
         </nav>
         <div className="sidebar-footer">
           <button className="nav" title={t("settings")} aria-current={tool === "settings"} onClick={() => open("settings")}>
@@ -252,6 +275,11 @@ function Shell() {
               <h2>{t("convertTool")}</h2>
               <ConvertTool />
             </div>
+          ) : tool === "notes" ? (
+            <div className="pane">
+              <h2>{t("notesTool")}</h2>
+              <NotesTool />
+            </div>
           ) : tool === "settings" ? (
             <div className="pane">
               <Settings />
@@ -261,9 +289,114 @@ function Shell() {
             <h2>{t("downloadTool")}</h2>
             <DownloadTool />
           </div>
+          {tool === "torrents" && (
+            <div className="pane">
+              <h2>{t("torrentTool")}</h2>
+              <TorrentTool />
+            </div>
+          )}
         </div>
       </main>
     </div>
+  );
+}
+
+function NotesTool() {
+  const { t } = useI18n();
+  const [stored] = useState(() => loadNotes());
+  const [notes, setNotes] = useState(stored.notes);
+  const broken = stored.broken;
+  const [selected, setSelected] = useState<string | null>(stored.notes[0]?.id ?? null);
+  const [failed, setFailed] = useState(false);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const fresh = useRef(false);
+  const notice: Notice = broken
+    ? { text: t("notesBroken"), error: true }
+    : failed
+      ? { text: t("notesSaveFailed"), error: true }
+      : null;
+
+  useEffect(() => {
+    if (!fresh.current) return;
+    fresh.current = false;
+    titleRef.current?.focus();
+  }, [selected]);
+
+  function commit(next: Note[]) {
+    if (broken) return false;
+    try {
+      saveNotes(next);
+    } catch {
+      setFailed(true);
+      return false;
+    }
+    setNotes(next);
+    setFailed(false);
+    return true;
+  }
+
+  function create() {
+    const next: Note = { id: crypto.randomUUID(), title: "", body: "" };
+    if (!commit([next, ...notes])) return;
+    fresh.current = true;
+    setSelected(next.id);
+  }
+
+  function change(id: string, patch: Partial<Pick<Note, "title" | "body">>) {
+    commit(notes.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  }
+
+  function remove(id: string) {
+    const next = notes.filter((item) => item.id !== id);
+    if (!commit(next)) return;
+    if (selected === id) setSelected(next[0]?.id ?? null);
+  }
+
+  return (
+    <section className="notes" aria-label={t("notesTool")}>
+      <div className="row">
+        <button type="button" className="primary" onClick={create} disabled={broken}>
+          <Plus />
+          {t("newNote")}
+        </button>
+      </div>
+      <Message notice={notice} />
+      {broken ? null : notes.length === 0 ? (
+        <div className="empty">
+          <StickyNote />
+          <p>{t("noNotes")}</p>
+        </div>
+      ) : (
+        <div className="board">
+          {notes.map((item) => (
+            <article key={item.id} className="note-card">
+              <input
+                ref={item.id === selected ? titleRef : undefined}
+                aria-label={t("noteTitle")}
+                placeholder={t("untitled")}
+                value={item.title}
+                onChange={(e) => change(item.id, { title: e.target.value })}
+              />
+              <textarea
+                aria-label={t("noteBody")}
+                placeholder={t("noteBody")}
+                value={item.body}
+                onChange={(e) => change(item.id, { body: e.target.value })}
+              />
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t("deleteNote")}
+                title={t("deleteNote")}
+                onClick={() => remove(item.id)}
+              >
+                <Trash2 />
+              </button>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -636,17 +769,6 @@ function DownloadTool() {
   const folder = dir.split(/[/\\]/).pop() ?? dir;
   const name = saved.split(/[/\\]/).pop() ?? saved;
   const running = useRef(false);
-  const zone = useRef<HTMLElement>(null);
-  const hot = useFileDrop(
-    zone,
-    TORRENT_EXT,
-    (path) => {
-      setUrl(path);
-      setNotice(null);
-    },
-    () => setNotice({ text: t("wrongFile"), error: true }),
-    kind === "torrent" && !busy,
-  );
 
   useEffect(() => {
     if (localStorage.getItem(DOWNLOAD_DIR)) return;
@@ -688,17 +810,6 @@ function DownloadTool() {
     }
   }
 
-  async function pickFile() {
-    try {
-      const path = await invoke<string | null>("pick_torrent");
-      if (!path) return;
-      setUrl(path);
-      setNotice(null);
-    } catch (err) {
-      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
-    }
-  }
-
   async function run() {
     if (running.current || !url.trim() || !dir) return;
     running.current = true;
@@ -729,11 +840,11 @@ function DownloadTool() {
   }
 
   return (
-    <section ref={zone} className={hot ? "panel drop-hot" : "panel"} aria-label={t("downloadTool")}>
+    <section className="panel" aria-label={t("downloadTool")}>
       <div className="field">
         <input
           aria-label={t("mediaUrl")}
-          placeholder={kind === "torrent" ? "magnet:?xt=urn:btih:…" : "https://"}
+          placeholder="https://"
           value={url}
           disabled={busy}
           autoCapitalize="off"
@@ -750,7 +861,6 @@ function DownloadTool() {
           [
             ["video", t("video")],
             ["audio", t("audioOnly")],
-            ["torrent", t("torrent")],
           ] as const
         ).map(([value, label]) => (
           <label key={value} className="segment">
@@ -763,7 +873,7 @@ function DownloadTool() {
                 setKind(value);
                 const next = value === "audio" ? AUDIO_QUALITIES : VIDEO_QUALITIES;
                 const boxes = value === "audio" ? AUDIO_FORMATS : VIDEO_FORMATS;
-                if (value !== "torrent" && !next.some((item) => item === quality)) setQuality("best");
+                if (!next.some((item) => item === quality)) setQuality("best");
                 if (value === "audio" && !boxes.some((item) => item === container)) setContainer("m4a");
                 if (value === "video" && !boxes.some((item) => item === container)) setContainer("mp4");
               }}
@@ -772,7 +882,6 @@ function DownloadTool() {
           </label>
         ))}
       </div>
-      {kind !== "torrent" && (
       <div className="segmented" role="radiogroup" aria-label={t("quality")}>
         {qualities.map((value) => (
           <label key={value} className="segment">
@@ -787,8 +896,6 @@ function DownloadTool() {
           </label>
         ))}
       </div>
-      )}
-      {kind !== "torrent" && (
       <div className="segmented" role="radiogroup" aria-label={t("format")}>
         {containers.map((value) => (
           <label key={value} className="segment">
@@ -803,15 +910,6 @@ function DownloadTool() {
           </label>
         ))}
       </div>
-      )}
-      {kind === "torrent" && (
-        <div className="row">
-          <button type="button" onClick={() => void pickFile()} disabled={busy}>
-            <FolderOpen />
-            {t("chooseTorrent")}
-          </button>
-        </div>
-      )}
       <div className="row">
         <button type="button" onClick={pick} disabled={busy}>
           <FolderOpen />
@@ -867,6 +965,227 @@ function DownloadTool() {
           </button>
         </div>
       )}
+    </section>
+  );
+}
+
+type TorrentRow = {
+  id: number;
+  name: string;
+  percent: number;
+  speed: string;
+  eta: string;
+  total: string;
+  state: string;
+  path: string;
+  error: string;
+};
+
+function torrentStatus(row: TorrentRow, t: (key: "torrentPaused" | "torrentDone" | "torrentFailed" | "searching") => string) {
+  if (row.state === "paused") return t("torrentPaused");
+  if (row.state === "done") return t("torrentDone");
+  if (row.state === "error") return row.error || t("torrentFailed");
+  if (row.state === "search") return t("searching");
+  return [row.percent + "%", row.speed, row.eta, row.total].filter(Boolean).join(" · ");
+}
+
+function TorrentTool() {
+  const { t } = useI18n();
+  const [input, setInput] = useState("");
+  const [dir, setDir] = useState(() => localStorage.getItem(TORRENT_DIR) ?? "");
+  const [rows, setRows] = useState<TorrentRow[]>([]);
+  const [ready, setReady] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const zone = useRef<HTMLElement>(null);
+  const folder = dir.split(/[/\\]/).pop() ?? dir;
+
+  useEffect(() => {
+    if (localStorage.getItem(TORRENT_DIR)) return;
+    invoke<string>("default_download_dir")
+      .then((path) => {
+        setDir((current) => {
+          if (current) return current;
+          localStorage.setItem(TORRENT_DIR, path);
+          return path;
+        });
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    let dead = false;
+    const tick = () => {
+      invoke<TorrentRow[]>("torrent_list")
+        .then((next) => {
+          if (!dead) setRows(next);
+        })
+        .catch((err) => {
+          if (!dead) setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+        })
+        .finally(() => {
+          if (!dead) setReady(true);
+        });
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => {
+      dead = true;
+      window.clearInterval(id);
+    };
+  }, [t]);
+
+  async function pickDir() {
+    try {
+      const path = await invoke<string | null>("pick_download_dir", { current: dir || null });
+      if (!path) return;
+      localStorage.setItem(TORRENT_DIR, path);
+      setDir(path);
+    } catch (err) {
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+    }
+  }
+
+  async function add(source: string, clear: boolean) {
+    const value = source.trim();
+    if (!value) return;
+    if (!dir) {
+      setNotice({ text: t("chooseFolder"), error: true });
+      return;
+    }
+    try {
+      await invoke("torrent_add", { input: value, dir });
+      if (clear) setInput("");
+      setNotice(null);
+      setRows(await invoke<TorrentRow[]>("torrent_list"));
+    } catch (err) {
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+    }
+  }
+
+  async function act(command: "torrent_pause" | "torrent_resume" | "torrent_remove", id: number) {
+    try {
+      await invoke(command, { id });
+      setNotice(null);
+      setRows(await invoke<TorrentRow[]>("torrent_list"));
+    } catch (err) {
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+    }
+  }
+
+  async function show(path: string) {
+    try {
+      await invoke("show_in_folder", { path });
+    } catch (err) {
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+    }
+  }
+
+  const hot = useFileDrop(
+    zone,
+    TORRENT_EXT,
+    (path) => void add(path, false),
+    () => setNotice({ text: t("wrongFile"), error: true }),
+    true,
+  );
+
+  return (
+    <section ref={zone} className={hot ? "panel drop-hot" : "panel"} aria-label={t("torrentTool")}>
+      <div className="field">
+        <input
+          aria-label={t("mediaUrl")}
+          placeholder="magnet:?xt=urn:btih:…"
+          value={input}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void add(input, true);
+          }}
+        />
+      </div>
+      <div className="row">
+        <button type="button" onClick={() => void add(input, true)} disabled={!input.trim() || !dir}>
+          <Plus />
+          {t("torrentAdd")}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            void invoke<string | null>("pick_torrent").then(
+              (path) => {
+                if (path) void add(path, false);
+              },
+              (err) => setNotice({ text: commandError(err, t("desktopOnly")), error: true }),
+            );
+          }}
+        >
+          <FolderOpen />
+          {t("chooseTorrent")}
+        </button>
+      </div>
+      <div className="row">
+        <button type="button" onClick={() => void pickDir()}>
+          <FolderOpen />
+          {t("chooseFolder")}
+        </button>
+        {dir && (
+          <span className="file-name" title={dir}>
+            {folder}
+          </span>
+        )}
+      </div>
+      {ready &&
+        (rows.length === 0 ? (
+          <p className="muted">{t("torrentEmpty")}</p>
+        ) : (
+          <div className="torrent-list">
+          {rows.map((row) => {
+            const label = row.name || row.path.split(/[/\\]/).pop() || String(row.id);
+            return (
+              <div className="torrent-item" key={row.id}>
+                <span className="file-name" title={row.path}>
+                  {label}
+                </span>
+                <span className="muted">{torrentStatus(row, t)}</span>
+                <div
+                  className="meter"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={row.percent}
+                  aria-label={label}
+                >
+                  <span style={{ width: `${row.percent}%` }} />
+                </div>
+                <div className="row">
+                  {row.state === "paused" ? (
+                    <button type="button" onClick={() => void act("torrent_resume", row.id)}>
+                      <Play />
+                      {t("torrentResume")}
+                    </button>
+                  ) : row.state !== "done" && row.state !== "error" ? (
+                    <button type="button" onClick={() => void act("torrent_pause", row.id)}>
+                      <Pause />
+                      {t("torrentPause")}
+                    </button>
+                  ) : null}
+                  <button type="button" onClick={() => void act("torrent_remove", row.id)}>
+                    {t("torrentRemove")}
+                  </button>
+                  {row.path && (
+                    <button type="button" onClick={() => void show(row.path)}>
+                      <FolderOpen />
+                      {t("showFile")}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        ))}
+      <Message notice={notice} />
     </section>
   );
 }
