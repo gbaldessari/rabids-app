@@ -4,8 +4,8 @@
 
 ![R.A.B.I.D.S logo](src-tauri/icons/128x128.png)
 
-A password manager for Windows, with a panel for personal tools.
-The vault stays on your computer: no account, no server, and no internet.
+Local tools for Windows. No account and no server of its own.
+The window opens on the last tool you used.
 
 ![GPL v3 license](https://img.shields.io/badge/license-GPL_v3-7C5CFF)
 ![Windows](https://img.shields.io/badge/platform-Windows-2F6FEB)
@@ -14,41 +14,43 @@ The vault stays on your computer: no account, no server, and no internet.
 
 ## Features
 
-| Encrypted vault | Generator | Windows Hello |
+| Downloads | Torrents | Transcript |
 | --- | --- | --- |
-| Title, username, password, site, and notes. Each entry is encrypted in full before it touches the disk. | Random passwords from the operating system, with the length and characters you choose, plus a strength estimate. | Unlock with a PIN, fingerprint, or face. The master password still works. |
+| A video or its audio, through yt-dlp, into a folder you choose. | A magnet link or a `.torrent` file. Pause, resume, or remove it. | Speech in a local audio file, on this computer, with faster-whisper on the GPU. |
 
-| Backups | Import | Session |
+| Cut | Extract and convert | Generator |
 | --- | --- | --- |
-| An encrypted `.arca` backup, to restore on another computer or merge into the open vault. | CSV from Chrome, Edge, Firefox, Bitwarden, KeePass, and 1Password. | Stays open for 7 days, including after the computer shuts down. Locking closes it. |
+| A clip from a video or an audio file. | The audio track of a video, or another format for video, audio, and images. ffmpeg does the work. | A random password from the operating system, with the length and characters you choose, and a strength estimate. |
+
+Notes stay on this computer, arranged as cards. The board keeps a pen, an eraser, a fill, shapes, plain text, and images. Zoom follows the cursor. Undo, redo, select, copy, cut, and paste work on the board.
 
 Light theme, dark theme, or the Windows theme. `F11` makes the window full screen.
 The language follows Windows and can be changed in Settings.
 
 ## How it is built
 
-The window is WebView2. The React and TypeScript interface asks for data through Tauri commands. Rust encrypts, decrypts, and answers. The list shows only the title, username, and site: the password and notes appear when you open the entry.
+The window is WebView2. The React and TypeScript interface asks for work through Tauri commands. Rust generates passwords, downloads, runs torrents, and calls ffmpeg and Python.
 
 | Folder | What is there |
 | --- | --- |
-| `src/` | Interface. It does not store keys. |
-| `src-tauri/src/lib.rs` | Vault, encryption, and generator. |
-| `src-tauri/src/platform.rs` | Windows Hello and the 7-day session. |
+| `src/` | Interface, notes, and the board. |
+| `src-tauri/src/lib.rs` | Generator, downloads, transcription, and the clipboard. |
+| `src-tauri/src/cut.rs` | Cut, extract, and convert. |
+| `src-tauri/src/torrent.rs` | Torrent session. |
+| `src-tauri/transcribe.py` | faster-whisper, model `large-v3`, on the GPU. |
 
-The vault is a SQLite file at `%APPDATA%\com.rabids.app\rabids.db`. After you unlock it, the key is sealed for your Windows user and expires after 7 days; opening the app renews that period. Copying only that file is not enough to open it on another computer. If you forget the master password, there is no way to recover it.
+Notes, the board, the theme, the language, and the last tool stay in the app storage on this computer. A board image is a separate blob; the drawing only keeps its id. Downloads and torrent files go to the folder you pick. The torrent session is kept in the app data folder so it can resume.
 
-## Encryption
+## Programs it calls
 
-1. When the vault is created, R.A.B.I.D.S generates a random 32-byte key. It encrypts every entry with XChaCha20-Poly1305. The nonce travels in front of the ciphertext and is never reused.
-2. The master password is not stored. Argon2id (64 MiB, 3 passes, parallelism 4) and a 16-byte salt derive the key that wraps the first one. Changing the master password only wraps those 32 bytes again.
+- yt-dlp for downloads. ffmpeg merges video and audio, and also cuts, extracts, and converts.
+- Python with faster-whisper, and an NVIDIA GPU, for transcription.
 
-The metadata table allows a single row, so a new vault cannot overwrite the one that already exists. Key material is wiped from memory when it is dropped.
-
-Windows Hello is optional. A TPM key signs a challenge, and that signature derives the wrapping key for the vault key. Every unlock asks for the PIN, fingerprint, or face. Turning it off deletes the wrap and the TPM key.
+If one of those is missing, that tool says so. The generator, notes, and the board do not need them. Downloads and torrents use the network. Transcription, notes, the board, and generated passwords stay on this computer.
 
 ## Clipboard
 
-What you copy stays out of Windows history and cloud sync. It is cleared after 30 seconds, when the vault locks, and when the app closes. If the process is killed before that, the text can remain on the clipboard.
+A copied password stays out of Windows history and cloud sync. It is cleared after 30 seconds and when the app closes. If the process is killed before that, the text can remain on the clipboard.
 
 ## Development
 
@@ -60,6 +62,7 @@ bun run tauri dev
 ```
 
 ```bash
+bun test
 cd src-tauri
 cargo test
 ```

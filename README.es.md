@@ -4,8 +4,8 @@
 
 ![Logo de R.A.B.I.D.S](src-tauri/icons/128x128.png)
 
-Gestor de contraseñas para Windows, con un panel para herramientas personales.
-La bóveda se queda en tu equipo: sin cuenta, sin servidor y sin internet.
+Herramientas locales para Windows. Sin cuenta y sin un servidor propio.
+La ventana abre en la última herramienta que usaste.
 
 ![Licencia GPL v3](https://img.shields.io/badge/licencia-GPL_v3-7C5CFF)
 ![Plataforma Windows](https://img.shields.io/badge/plataforma-Windows-2F6FEB)
@@ -14,41 +14,43 @@ La bóveda se queda en tu equipo: sin cuenta, sin servidor y sin internet.
 
 ## Funciones
 
-| Bóveda cifrada | Generador | Windows Hello |
+| Descargas | Torrents | Transcripción |
 | --- | --- | --- |
-| Título, usuario, contraseña, sitio y notas. Cada entrada se cifra completa antes de tocar el disco. | Contraseñas aleatorias del sistema, con la longitud y los caracteres que elijas, y una estimación de fortaleza. | Desbloqueo con PIN, huella o rostro. La contraseña maestra sigue funcionando. |
+| Un video o solo su audio, con yt-dlp, en la carpeta que elijas. | Un enlace magnet o un archivo `.torrent`. Se puede pausar, reanudar o quitar. | El habla de un audio local, en este equipo, con faster-whisper en la GPU. |
 
-| Copias | Importar | Sesión |
+| Cortar | Extraer y convertir | Generador |
 | --- | --- | --- |
-| Un backup `.arca` cifrado, para restaurar en otro equipo o combinar con la bóveda abierta. | CSV de Chrome, Edge, Firefox, Bitwarden, KeePass y 1Password. | Queda abierta 7 días y sigue así después de apagar el equipo. Bloquear la cierra. |
+| Un recorte de un video o de un audio. | La pista de audio de un video, u otro formato para video, audio e imagen. El trabajo lo hace ffmpeg. | Una contraseña aleatoria del sistema, con la longitud y los caracteres que elijas, y una estimación de fortaleza. |
+
+Las notas se quedan en este equipo, acomodadas en tarjetas. La pizarra tiene lápiz, borrador, relleno, formas, texto plano e imágenes. El zoom sigue al cursor. Deshacer, rehacer, seleccionar, copiar, cortar y pegar funcionan sobre la pizarra.
 
 Tema claro, oscuro o el de Windows. `F11` pone la ventana en pantalla completa.
 El idioma sigue el de Windows y se puede cambiar en Ajustes.
 
 ## Cómo está hecha
 
-La ventana es WebView2. La interfaz, en React y TypeScript, pide datos con comandos de Tauri. Rust cifra, descifra y responde. La lista solo muestra título, usuario y sitio: la contraseña y las notas aparecen al abrir la entrada.
+La ventana es WebView2. La interfaz, en React y TypeScript, pide el trabajo con comandos de Tauri. Rust genera contraseñas, descarga, corre los torrents y llama a ffmpeg y a Python.
 
 | Carpeta | Qué hay |
 | --- | --- |
-| `src/` | Interfaz. No guarda claves. |
-| `src-tauri/src/lib.rs` | Bóveda, cifrado y generador. |
-| `src-tauri/src/platform.rs` | Windows Hello y la sesión de 7 días. |
+| `src/` | Interfaz, notas y pizarra. |
+| `src-tauri/src/lib.rs` | Generador, descargas, transcripción y portapapeles. |
+| `src-tauri/src/cut.rs` | Cortar, extraer y convertir. |
+| `src-tauri/src/torrent.rs` | Sesión de torrents. |
+| `src-tauri/transcribe.py` | faster-whisper, modelo `large-v3`, en la GPU. |
 
-La bóveda es un archivo SQLite en `%APPDATA%\com.rabids.app\rabids.db`. Al desbloquearla, la clave queda sellada para tu usuario de Windows y caduca a los 7 días; abrir la app renueva ese plazo. Copiar solo el archivo no alcanza para abrirla en otro equipo. Si olvidás la contraseña maestra, no hay forma de recuperarla.
+Las notas, la pizarra, el tema, el idioma y la última herramienta quedan en el almacenamiento de la app, en este equipo. La imagen de la pizarra es un blob aparte; el dibujo solo guarda su id. Las descargas y los archivos de torrent van a la carpeta que elijas. La sesión de torrents se guarda en la carpeta de datos de la app para poder reanudarla.
 
-## Cifrado
+## Programas que llama
 
-1. Al crear la bóveda, R.A.B.I.D.S genera una clave aleatoria de 32 bytes. Con ella cifra cada entrada con XChaCha20-Poly1305. El nonce viaja delante del texto cifrado y no se repite.
-2. La contraseña maestra no se guarda. Argon2id (64 MiB, 3 pasadas, paralelismo 4) y una sal de 16 bytes derivan la clave que envuelve a la anterior. Cambiar la contraseña maestra solo vuelve a envolver esos 32 bytes.
+- yt-dlp para las descargas. ffmpeg une video y audio, y también corta, extrae y convierte.
+- Python con faster-whisper, y una GPU NVIDIA, para la transcripción.
 
-La tabla de metadatos admite una sola fila, así que una bóveda nueva no puede pisar la que ya existe. El material de clave se borra de memoria al soltarlo.
-
-Windows Hello es opcional. Una clave del TPM firma un desafío, y de esa firma se deriva el sobre de la clave de la bóveda. Cada desbloqueo pide el PIN, la huella o el rostro. Desactivarlo borra el sobre y la clave del TPM.
+Si falta alguno, esa herramienta lo dice. El generador, las notas y la pizarra no los necesitan. Las descargas y los torrents usan la red. La transcripción, las notas, la pizarra y las contraseñas generadas se quedan en este equipo.
 
 ## Portapapeles
 
-Lo que copiás queda fuera del historial de Windows y de la sincronización en la nube. Se borra a los 30 segundos, al bloquear la bóveda y al cerrar la app. Si el proceso muere antes, el texto puede seguir en el portapapeles.
+La contraseña copiada queda fuera del historial de Windows y de la sincronización en la nube. Se borra a los 30 segundos y al cerrar la app. Si el proceso muere antes, el texto puede seguir en el portapapeles.
 
 ## Desarrollo
 
@@ -60,6 +62,7 @@ bun run tauri dev
 ```
 
 ```bash
+bun test
 cd src-tauri
 cargo test
 ```
