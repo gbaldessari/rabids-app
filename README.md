@@ -1,11 +1,8 @@
 # R.A.B.I.D.S
 
-[Español](README.es.md)
-
 ![R.A.B.I.D.S logo](src-tauri/icons/128x128.png)
 
 Local tools for Windows. No account and no server of its own.
-The window opens on the last tool you used.
 
 ![GPL v3 license](https://img.shields.io/badge/license-GPL_v3-7C5CFF)
 ![Windows](https://img.shields.io/badge/platform-Windows-2F6FEB)
@@ -39,29 +36,72 @@ The window is WebView2. The React and TypeScript interface asks for work through
 | `src-tauri/src/torrent.rs` | Torrent session. |
 | `src-tauri/transcribe.py` | faster-whisper, model `large-v3`, on the GPU. |
 
-Notes, the board, the theme, the language, and the last tool stay in the app storage on this computer. A board image is a separate blob; the drawing only keeps its id. Downloads and torrent files go to the folder you pick. The torrent session is kept in the app data folder so it can resume.
+Notes, the board, the theme, and the language stay in the app storage on this computer. A board image is a separate blob; the drawing only keeps its id. Downloads and torrent files go to the folder you pick. The torrent session is kept in the app data folder so it can resume.
 
-## Programs it calls
-
-- yt-dlp for downloads. ffmpeg merges video and audio, and also cuts, extracts, and converts.
-- Python with faster-whisper, and an NVIDIA GPU, for transcription.
-
-If one of those is missing, that tool says so. The generator, notes, and the board do not need them. Downloads and torrents use the network. Transcription, notes, the board, and generated passwords stay on this computer.
+Downloads and torrents use the network. Transcription, notes, the board, and generated passwords stay on this computer.
 
 ## Clipboard
 
 A copied password stays out of Windows history and cloud sync. It is cleared after 30 seconds and when the app closes. If the process is killed before that, the text can remain on the clipboard.
 
-## Development
+## Preparation
 
-You need Bun, Rust with the MSVC tools, and WebView2, which Windows 11 already includes.
+The generator, notes, and the board run with the app alone. Downloads, torrents, cut, extract, convert, and transcription call programs that have to be installed first and reachable from a new terminal. After each install, open a new terminal so `PATH` picks them up.
 
-```bash
+### 1. Bun, Rust, and WebView2
+
+These build and run the window.
+
+- [Bun](https://bun.sh), with the PowerShell installer published on bun.sh.
+- Rust, from [rustup](https://rustup.rs), with the MSVC toolchain. The linker comes from the Visual Studio Build Tools, workload “Desktop development with C++”.
+- WebView2. Windows 11 already includes it.
+
+In the repository:
+
+```powershell
 bun install
+```
+
+### 2. ffmpeg
+
+Cut, extract, convert, and merging a downloaded video with its audio all run `ffmpeg`. The app accepts it when `ffmpeg -version` succeeds.
+
+```powershell
+winget install Gyan.FFmpeg.Essentials
+ffmpeg -version
+```
+
+### 3. yt-dlp
+
+Downloads look for `yt-dlp`, then `py -3 -m yt_dlp`, then `python -m yt_dlp`.
+
+```powershell
+python -m pip install yt-dlp
+python -m yt_dlp --version
+```
+
+### 4. Python for transcription
+
+Transcription runs `python` with the script in `src-tauri/transcribe.py`. The `py` launcher is not enough: the command has to be `python` on `PATH`, and `python --version` has to be that install, not the Microsoft Store alias.
+
+The script loads faster-whisper with the `large-v3` model on an NVIDIA GPU (`cuda`, `float16`). The CUDA runtime comes from the pip packages below. A full CUDA toolkit is not required. The driver has to be new enough for CUDA 12. On the first transcription the model is downloaded.
+
+```powershell
+python -m pip install faster-whisper nvidia-cublas-cu12 nvidia-cudnn-cu12 nvidia-cuda-nvrtc-cu12
+python -m pip install "av==17.0.1"
+```
+
+`av` has to stay at 17.0.1. faster-whisper can pull a newer PyAV, and version 19 removed `metadata_errors`, so the file does not open. If a later install upgrades `av`, pin 17.0.1 again.
+
+The script adds the `bin` folder of `nvidia-cublas-cu12`, `nvidia-cudnn-cu12`, and `nvidia-cuda-nvrtc-cu12` to `PATH` for that process. CTranslate2 loads `cublas64_12.dll` with `LoadLibrary`, which only sees `PATH`.
+
+### 5. Run
+
+```powershell
 bun run tauri dev
 ```
 
-```bash
+```powershell
 bun test
 cd src-tauri
 cargo test
@@ -69,7 +109,7 @@ cargo test
 
 `bun run tauri build` produces the MSI and the NSIS installer. Icons come from `app-icon.svg`:
 
-```bash
+```powershell
 bunx tauri icon app-icon.svg
 ```
 
