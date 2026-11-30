@@ -2,7 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import App from "./App";
-import { applyTheme, savedTheme } from "./theme";
+import { applyTheme, savedTheme } from "./commons/theme";
 
 // The window starts hidden so it never flashes the wrong theme before the UI is painted.
 applyTheme(savedTheme())

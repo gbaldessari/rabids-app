@@ -30,10 +30,10 @@ The window is WebView2. The React and TypeScript interface asks for work through
 
 | Folder | What is there |
 | --- | --- |
-| `src/` | Interface, notes, and the board. |
-| `src-tauri/src/lib.rs` | Generator, downloads, transcription, and the clipboard. |
-| `src-tauri/src/cut.rs` | Cut, extract, and convert. |
-| `src-tauri/src/torrent.rs` | Torrent session. |
+| `src/pages/` | One screen per tool. |
+| `src/services/` | Notes, the board, and the calls into Rust. |
+| `src/commons/` | Shell styles, language, theme, and shared controls. |
+| `src-tauri/src/` | Password, download, transcription, torrents, and ffmpeg. Each one is its own module. |
 | `src-tauri/transcribe.py` | faster-whisper, model `large-v3`, on the GPU. |
 
 Notes, the board, the theme, and the language stay in the app storage on this computer. A board image is a separate blob; the drawing only keeps its id. Downloads and torrent files go to the folder you pick. The torrent session is kept in the app data folder so it can resume.
@@ -107,10 +107,10 @@ cd src-tauri
 cargo test
 ```
 
-`bun run tauri build` produces the MSI and the NSIS installer. Icons come from `app-icon.svg`:
+`bun run tauri build` produces the MSI and the NSIS installer. Icons come from `app-icon.png`:
 
 ```powershell
-bunx tauri icon app-icon.svg
+bunx tauri icon app-icon.png
 ```
 
 ## License

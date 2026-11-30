@@ -1,0 +1,74 @@
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.note-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 156px;
+  padding: 12px 12px 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 8px 20px var(--shadow);
+}
+
+.note-card:hover,
+.note-card:focus-within {
+  border-color: var(--border-strong);
+}
+
+.note-card:focus-within {
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 8px 20px var(--shadow);
+}
+
+.note-card input,
+.note-card textarea {
+  width: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.note-card input {
+  font-weight: 700;
+}
+
+.note-card textarea {
+  flex: 1;
+  min-height: 84px;
+  max-height: 220px;
+  resize: none;
+  field-sizing: content;
+}
+
+.note-card ::placeholder {
+  color: var(--muted);
+}
+
+.note-card .icon-btn {
+  align-self: flex-end;
+  opacity: 0;
+}
+
+.note-card:hover .icon-btn,
+.note-card:focus-within .icon-btn {
+  opacity: 1;
+}
+
+.note-card .icon-btn:hover {
+  color: var(--danger);
+}

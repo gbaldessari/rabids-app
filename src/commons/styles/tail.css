@@ -1,0 +1,694 @@
+/* Small and narrow windows */
+
+/* Narrow windows show the list or the open pane, one at a time. */
+@media (max-width: 760px) {
+  .vault {
+    grid-template-columns: 1fr;
+  }
+
+  .vault[data-view="detail"] .sidebar,
+  .vault[data-view="list"] main {
+    display: none;
+  }
+
+  .sidebar {
+    border-right: none;
+  }
+
+  /* display: none restarts animations, so Back replays this each time a list comes back. */
+  .sidebar,
+  .pass-list {
+    animation: slide-back 0.2s var(--ease);
+  }
+
+  .back,
+  .pass-back {
+    display: inline-flex;
+  }
+
+  .passwords {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .passwords[data-view="detail"] .pass-list,
+  .passwords[data-view="list"] .pass-detail {
+    display: none;
+  }
+
+  .pass-list {
+    flex: 1;
+    padding-right: 0;
+    border-right: none;
+  }
+
+  main {
+    padding: 14px 18px 20px;
+  }
+}
+
+/* Short windows (480p, or 720p with display scaling): tighter spacing, icon-only navigation. */
+@media (max-height: 600px) {
+  .sidebar {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .brand {
+    padding-bottom: 2px;
+  }
+
+  .sidebar-footer {
+    flex-direction: row;
+  }
+
+  .sidebar-footer .nav {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .sidebar-footer .nav span {
+    display: none;
+  }
+
+  main {
+    padding-top: 14px;
+    padding-bottom: 14px;
+  }
+
+  .unlock {
+    gap: 10px;
+    padding: 22px 22px 16px;
+  }
+
+  .unlock-logo {
+    width: 48px;
+    height: 48px;
+  }
+
+  .unlock h1 {
+    font-size: 22px;
+  }
+}
+
+/* Maximized or full-screen windows on big displays (1080p, 1440p, 4K) scale the whole UI up. */
+@media (min-width: 1680px) and (min-height: 940px) {
+  #root {
+    zoom: 1.12;
+  }
+}
+
+@media (min-width: 2240px) and (min-height: 1240px) {
+  #root {
+    zoom: 1.3;
+  }
+}
+
+@media (min-width: 3200px) and (min-height: 1760px) {
+  #root {
+    zoom: 1.65;
+  }
+}
+
+/* Animations */
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+
+@keyframes pop {
+  50% {
+    transform: scale(1.3);
+  }
+}
+
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-7px);
+  }
+  40%,
+  80% {
+    transform: translateX(7px);
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Terminal chrome. The scan and the glitch stay slow on purpose. */
+
+h1,
+h2,
+h3,
+button,
+.section-label,
+.brand,
+.term-kicker,
+.boot {
+  font-family: Rajdhani, "Segoe UI", sans-serif;
+}
+
+button {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+h1,
+.section-label,
+.brand,
+.term-kicker {
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.entry-heading h2 {
+  font-family: "Share Tech Mono", Consolas, monospace;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+button,
+.field,
+.unlock,
+.panel,
+.generated,
+.toast,
+.notice,
+.chip,
+.avatar,
+.avatar.large,
+.strength .bar,
+.strength .bar::after {
+  border-radius: 0;
+}
+
+input,
+textarea {
+  caret-color: var(--accent);
+}
+
+input[type="range"] {
+  accent-color: var(--accent);
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+#root::before,
+#root::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+#root::before {
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 2px,
+    var(--scan) 2px 3px
+  );
+  animation: scan-drift 9s linear infinite;
+}
+
+#root::after {
+  inset: auto 0 auto 0;
+  height: 16%;
+  background: linear-gradient(to bottom, transparent, var(--sweep), transparent);
+  animation: sweep 7.5s linear infinite;
+}
+
+.unlock,
+.panel {
+  position: relative;
+}
+
+.unlock::before,
+.panel::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--accent-text), var(--accent-text)) left top / 14px 2px no-repeat,
+    linear-gradient(var(--accent-text), var(--accent-text)) left top / 2px 14px no-repeat,
+    linear-gradient(var(--accent-text), var(--accent-text)) right top / 14px 2px no-repeat,
+    linear-gradient(var(--accent-text), var(--accent-text)) right top / 2px 14px no-repeat,
+    linear-gradient(var(--accent-text), var(--accent-text)) left bottom / 14px 2px no-repeat,
+    linear-gradient(var(--accent-text), var(--accent-text)) left bottom / 2px 14px no-repeat,
+    linear-gradient(var(--accent-text), var(--accent-text)) right bottom / 14px 2px no-repeat,
+    linear-gradient(var(--accent-text), var(--accent-text)) right bottom / 2px 14px no-repeat;
+}
+
+.term-kicker,
+.boot {
+  display: flex;
+  justify-content: space-between;
+  color: var(--accent-text);
+  font-size: 12px;
+  letter-spacing: 0.16em;
+}
+
+.boot {
+  margin-bottom: 4px;
+}
+
+.caret::after {
+  content: "▍";
+  margin-left: 6px;
+  animation: blink 1.05s steps(1) infinite;
+}
+
+.glitch {
+  position: relative;
+  display: inline-block;
+  color: var(--accent-text);
+  text-shadow: 0 0 12px var(--glow);
+}
+
+.glitch::before,
+.glitch::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--card);
+}
+
+.brand .glitch::before,
+.brand .glitch::after {
+  background: var(--sidebar);
+}
+
+.glitch::before {
+  color: #ff2a4a;
+  animation: glitch-a 4.2s infinite linear;
+}
+
+.glitch::after {
+  color: #67f7ff;
+  animation: glitch-b 4.2s infinite linear;
+}
+
+.nav[aria-current="true"] {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.nav.glitch-hit {
+  animation: nav-glitch 0.42s steps(4, end);
+}
+
+.item[aria-current="true"] {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* Phosphor flicker. The panel is in place by the third frame, so nothing moves under the pointer late. */
+@keyframes term-on {
+  0% {
+    opacity: 0.4;
+    transform: translateY(6px);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(3px);
+  }
+  50% {
+    opacity: 0.6;
+    transform: none;
+  }
+  70% {
+    opacity: 1;
+  }
+}
+
+@keyframes slide-back {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+
+@keyframes scan-drift {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 12px;
+  }
+}
+
+@keyframes sweep {
+  from {
+    top: -20%;
+  }
+  to {
+    top: 110%;
+  }
+}
+
+@keyframes crt-flicker {
+  0%,
+  96%,
+  100% {
+    opacity: 1;
+  }
+  97% {
+    opacity: 0.86;
+  }
+  98% {
+    opacity: 1;
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Signal lock: torn strips, each one closer to the full frame. */
+@keyframes tune-shatter {
+  0% { clip-path: inset(8% 0 70% 0); transform: translateX(-18px); }
+  18% { clip-path: inset(38% 0 34% 0); transform: translateX(14px); }
+  36% { clip-path: inset(62% 0 6% 0); transform: translateX(-10px) skewX(-4deg); }
+  54% { clip-path: inset(0 0 46% 0); transform: translateX(6px); }
+  72% { clip-path: inset(0); transform: translateX(-2px); }
+  86% { clip-path: none; transform: none; }
+}
+
+@keyframes tune-shatter-fx {
+  0% { opacity: 0.9; transform: translateX(-24px); }
+  18% { opacity: 0.5; transform: translateX(30px); }
+  36% { opacity: 0.9; transform: translateX(-14px); }
+  54% { opacity: 0.4; transform: translateX(10px); }
+  72% { opacity: 0; }
+}
+
+/* Blast door: opens from the centre line. The colour edges scale at the same rate, so they sit on the cut. */
+@keyframes tune-shutter {
+  from { clip-path: inset(0 50%); }
+  to { clip-path: inset(0); }
+}
+
+@keyframes tune-shutter-fx {
+  from { opacity: 1; transform: scaleX(0); }
+  60% { opacity: 1; }
+  to { opacity: 0; transform: scaleX(1); }
+}
+
+/* Raster redraw: top to bottom, with the beam on the leading edge. */
+@keyframes tune-redraw {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0); }
+}
+
+@keyframes tune-redraw-fx {
+  from { opacity: 1; transform: translateY(-100%); }
+  85% { opacity: 1; }
+  to { opacity: 0; transform: none; }
+}
+
+/* Sync loss: the frame leans both ways and settles. */
+@keyframes tune-shear {
+  0% { opacity: 0.4; transform: skewX(-12deg) translateX(-18px); }
+  20% { opacity: 0.7; transform: skewX(9deg) translateX(14px); }
+  40% { opacity: 1; transform: skewX(-5deg) translateX(-8px); }
+  60% { transform: skewX(2deg) translateX(3px); }
+  80% { transform: none; }
+}
+
+@keyframes tune-shear-fx {
+  0% { opacity: 0.8; transform: translateX(-24px); }
+  20% { opacity: 0.9; transform: translateX(36px); }
+  40% { opacity: 0.5; transform: translateX(-12px); }
+  60% { opacity: 0; }
+}
+
+/* CRT power-on: holds on the centre line, then opens. The vault boots with it after unlocking. */
+@keyframes tune-power {
+  0%,
+  25% { transform: scaleY(0.004); filter: brightness(3); }
+}
+
+@keyframes tune-power-fx {
+  0%,
+  25% { opacity: 1; }
+  55% { opacity: 0; }
+}
+
+/* Data wipe: left to right, with the beam on the leading edge. */
+@keyframes tune-wipe {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+
+@keyframes tune-wipe-fx {
+  from { opacity: 1; transform: translateX(-100%); }
+  85% { opacity: 1; }
+  to { opacity: 0; transform: none; }
+}
+
+/* Slash: a diagonal cut crosses the frame. The glint travels with the top of the cut. */
+@keyframes tune-slash {
+  from { clip-path: polygon(0 0, 0 0, -25% 100%, 0 100%); }
+  to { clip-path: polygon(0 0, 125% 0, 100% 100%, 0 100%); }
+}
+
+@keyframes tune-slash-fx {
+  from { opacity: 1; transform: translateX(-100%); }
+  70% { opacity: 1; }
+  to { opacity: 0; transform: translateX(25%); }
+}
+
+/* Vertical hold: the frame climbs into place. It only moves up, so it cannot add scroll height. */
+@keyframes tune-roll {
+  0% { opacity: 0.5; transform: translateY(-55%); }
+  20% { opacity: 0.7; transform: translateY(-30%); }
+  40% { opacity: 1; transform: translateY(-14%); }
+  60% { transform: translateY(-5%); }
+  80% { transform: none; }
+}
+
+@keyframes tune-roll-fx {
+  0%,
+  40% { opacity: 1; }
+  60% { opacity: 0.5; }
+  80% { opacity: 0; }
+}
+
+/* Target lock: the frame hunts for size under the brackets. It never scales past 1, same reason as the roll. */
+@keyframes tune-lock {
+  0% { opacity: 0.35; transform: scale(0.9); }
+  20% { opacity: 0.75; transform: scale(0.97); }
+  40% { opacity: 0.5; transform: scale(0.94); }
+  60% { opacity: 1; transform: scale(0.99); }
+  80% { transform: none; }
+}
+
+@keyframes tune-lock-fx {
+  0%,
+  60% { opacity: 1; }
+  80% { opacity: 0; }
+}
+
+/* Iris: a diamond opens from the centre. */
+@keyframes tune-iris {
+  from { clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%); }
+  to { clip-path: polygon(50% -50%, 150% 50%, 50% 150%, -50% 50%); }
+}
+
+@keyframes tune-iris-fx {
+  from { opacity: 0.8; }
+  to { opacity: 0; }
+}
+
+/* Hatch: opens from the horizontal centre line, the blast door turned on its side. */
+@keyframes tune-hatch {
+  from { clip-path: inset(50% 0); }
+  to { clip-path: inset(0); }
+}
+
+@keyframes tune-hatch-fx {
+  from { opacity: 1; transform: scaleY(0); }
+  60% { opacity: 1; }
+  to { opacity: 0; transform: scaleY(1); }
+}
+
+/* Corner unfold: grows out of the top-left corner. The two edge lines scale with the cut. */
+@keyframes tune-corner {
+  from { clip-path: inset(0 100% 100% 0); }
+  to { clip-path: inset(0); }
+}
+
+@keyframes tune-corner-fx {
+  from { opacity: 1; transform: scale(0); }
+  70% { opacity: 1; }
+  to { opacity: 0; transform: none; }
+}
+
+/* Neon strike: the tube catches on the third try. Nothing moves. */
+@keyframes tune-neon {
+  0% { opacity: 0; }
+  12% { opacity: 0.9; }
+  24% { opacity: 0.15; }
+  40% { opacity: 1; }
+  52% { opacity: 0.45; }
+  66% { opacity: 1; }
+}
+
+@keyframes tune-neon-fx {
+  12% { opacity: 0.18; }
+  24% { opacity: 0; }
+  40% { opacity: 0.1; }
+  52% { opacity: 0; }
+}
+
+/* Fold-down panel: hinged on the top edge, it swings away from the viewer, so it only ever looks smaller. */
+@keyframes tune-fold {
+  from { opacity: 0.3; transform: perspective(900px) rotateX(-75deg); }
+  to { opacity: 1; transform: perspective(900px) rotateX(0); }
+}
+
+@keyframes tune-fold-fx {
+  from { opacity: 1; }
+  70% { opacity: 0.6; }
+  to { opacity: 0; }
+}
+
+/* Block load: the frame arrives a third at a time, out of order. */
+@keyframes tune-blocks {
+  0% { clip-path: inset(0 0 0 66%); }
+  20% { clip-path: inset(0 66% 0 0); }
+  40% { clip-path: inset(0 33% 0 33%); }
+  58% { clip-path: inset(0 0 0 33%); }
+  74% { clip-path: inset(0); }
+  88% { clip-path: none; }
+}
+
+@keyframes tune-blocks-fx {
+  0% { opacity: 0.25; }
+  20% { opacity: 0.1; }
+  40% { opacity: 0.25; }
+  58% { opacity: 0.1; }
+  74% { opacity: 0; }
+}
+
+@keyframes nav-glitch {
+  0% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+    text-shadow: 3px 0 #ff2a4a, -3px 0 #67f7ff;
+    clip-path: inset(8% 0 62% 0);
+  }
+  45% {
+    transform: translateX(4px);
+    text-shadow: -3px 0 #ff2a4a, 3px 0 #67f7ff;
+    clip-path: inset(48% 0 18% 0);
+  }
+  70% {
+    transform: translateX(-2px);
+    clip-path: inset(0 0 0 0);
+  }
+  100% {
+    transform: none;
+    text-shadow: none;
+  }
+}
+
+@keyframes glitch-a {
+  0%,
+  86%,
+  100% {
+    clip-path: inset(0 0 100% 0);
+    transform: none;
+  }
+  88% {
+    clip-path: inset(8% 0 62% 0);
+    transform: translate(-3px, 0);
+  }
+  91% {
+    clip-path: inset(48% 0 22% 0);
+    transform: translate(3px, 0);
+  }
+  94% {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+
+@keyframes glitch-b {
+  0%,
+  86%,
+  100% {
+    clip-path: inset(0 0 100% 0);
+    transform: none;
+  }
+  89% {
+    clip-path: inset(55% 0 12% 0);
+    transform: translate(3px, 0);
+  }
+  92% {
+    clip-path: inset(18% 0 58% 0);
+    transform: translate(-3px, 0);
+  }
+  95% {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,7 @@
+/* Panels: generator and settings */
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}

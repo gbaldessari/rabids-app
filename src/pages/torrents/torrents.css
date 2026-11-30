@@ -1,0 +1,13 @@
+.torrent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.torrent-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+}

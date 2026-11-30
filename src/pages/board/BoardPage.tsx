@@ -1,10 +1,10 @@
 import { PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
-import { ArrowUpRight, ChevronDown, Circle, CircleAlert, CircleCheck, Eraser, ImagePlus, Minus, MousePointer2, PaintBucket, Pencil, Redo2, Square, Trash2, Type, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Circle, CircleAlert, CircleCheck, Eraser, ImagePlus, Minus, MousePointer2, PaintBucket, Pencil, Plus, Redo2, Square, Trash2, Type, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import {
   Board,
+  BoardFile,
   BoardImage,
   BoardShape,
-  BoardText,
   Box,
   ERASER_RADIUS,
   ItemRef,
@@ -14,27 +14,34 @@ import {
   Point,
   Stroke,
   closedStroke,
+  emptyBoard,
   fittedSize,
   hitItem,
   hitsShape,
   hitsStroke,
+  imageIdsElsewhere,
   insidePolygon,
   itemBox,
   itemsInside,
-  loadBoard,
-  arrowEnd,
+  loadBoardBody,
+  loadBoards,
   normalizeShape,
   pagePoint,
   penPaint,
-  saveBoard,
+  removeBoardBody,
+  saveBoardBody,
+  saveBoardFile,
   shapeContains,
-  shapeFrame,
   translate,
   withoutItems,
   zoomScroll,
-} from "./board";
-import { deleteBoardImage, getBoardImage, putBoardImage } from "./boardImages";
-import { useI18n } from "./i18n";
+} from "../../services/board/board";
+import { deleteBoardImage, getBoardImage, putBoardImage } from "../../services/board/boardImages";
+import { useI18n } from "../../commons/i18n";import { Figure } from "./subcomponents/Figure";
+import { Ink } from "./subcomponents/Ink";
+import { Picture } from "./subcomponents/Picture";
+import { TextBox } from "./subcomponents/TextBox";
+import "./board.css";
 
 const IMAGE_LIMIT = 8 * 1024 * 1024;
 const PALETTE = [
@@ -100,79 +107,18 @@ function hold(event: ReactPointerEvent) {
   }
 }
 
-function Ink({ stroke, marked }: { stroke: Stroke; marked?: boolean }) {
-  const paint = penPaint(stroke.color);
-  if (stroke.points.length < 2) {
-    const point = stroke.points[0];
-    return <circle cx={point.x} cy={point.y} r={stroke.size / 2} fill={paint} />;
-  }
-  const points = stroke.points.map((point) => `${point.x},${point.y}`).join(" ");
-  return (
-    <g>
-      {marked && <polyline points={points} fill="none" stroke="#67f7ff" strokeWidth={stroke.size + 6} strokeLinecap="round" strokeLinejoin="round" />}
-      {stroke.fill && <polygon points={points} fill={penPaint(stroke.fill)} stroke="none" />}
-      <polyline points={points} fill="none" stroke={paint} strokeWidth={stroke.size} strokeLinecap="round" strokeLinejoin="round" />
-    </g>
-  );
-}
-
-function arrowHead(x2: number, y2: number, angle: number, size: number) {
-  const left = angle + Math.PI * 0.82;
-  const right = angle - Math.PI * 0.82;
-  return `${x2},${y2} ${x2 + Math.cos(left) * size},${y2 + Math.sin(left) * size} ${x2 + Math.cos(right) * size},${y2 + Math.sin(right) * size}`;
-}
-
-function Figure({ shape, marked }: { shape: BoardShape; marked?: boolean }) {
-  const stroke = marked ? "#67f7ff" : penPaint(shape.color);
-  const fill = shape.fill ? penPaint(shape.fill) : "none";
-  if (shape.kind === "line") {
-    return (
-      <line
-        x1={shape.x}
-        y1={shape.y}
-        x2={shape.x + shape.w}
-        y2={shape.y + shape.h}
-        stroke={stroke}
-        strokeWidth={PEN_SIZE}
-        strokeLinecap="round"
-      />
-    );
-  }
-  if (shape.kind === "arrow") {
-    const x2 = shape.x + shape.w;
-    const y2 = shape.y + shape.h;
-    const end = arrowEnd(shape.x, shape.y, x2, y2);
-    const angle = Math.atan2(shape.h, shape.w);
-    return (
-      <g>
-        <line x1={shape.x} y1={shape.y} x2={end.x} y2={end.y} stroke={stroke} strokeWidth={PEN_SIZE} strokeLinecap="butt" />
-        <polygon points={arrowHead(x2, y2, angle, end.size)} fill={stroke} />
-      </g>
-    );
-  }
-  const framed = shapeFrame(shape);
-  if (framed.w <= 0 || framed.h <= 0) return null;
-  if (framed.kind === "ellipse") {
-    return (
-      <ellipse
-        cx={framed.x + framed.w / 2}
-        cy={framed.y + framed.h / 2}
-        rx={framed.w / 2}
-        ry={framed.h / 2}
-        fill={fill}
-        stroke={stroke}
-        strokeWidth={PEN_SIZE}
-      />
-    );
-  }
-  return <rect x={framed.x} y={framed.y} width={framed.w} height={framed.h} fill={fill} stroke={stroke} strokeWidth={PEN_SIZE} />;
-}
-
-export function BoardTool() {
+export function BoardPage() {
   const { t } = useI18n();
-  const [stored] = useState(loadBoard);
-  const [board, setBoard] = useState(stored.board);
-  const broken = stored.broken;
+  const [stored] = useState(() => {
+    const loaded = loadBoards();
+    const body = loaded.broken ? { board: emptyBoard(), broken: true } : loadBoardBody(loaded.file.active);
+    return { ...loaded, body };
+  });
+  const [file, setFile] = useState(stored.file);
+  const [board, setBoard] = useState(stored.body.board);
+  const catalogBroken = stored.broken;
+  const [bodyBroken, setBodyBroken] = useState(stored.body.broken);
+  const broken = catalogBroken || bodyBroken;
   const [mode, setMode] = useState<Mode>("pen");
   const [brush, setBrush] = useState<Brush>("pen");
   const [shapeTool, setShapeTool] = useState<ShapeTool>("rect");
@@ -204,7 +150,13 @@ export function BoardTool() {
   const past = useRef<Board[]>([]);
   const future = useRef<Board[]>([]);
   const tools = useRef<HTMLDivElement>(null);
+  const fileRef = useRef(file);
+  const bodyBrokenRef = useRef(bodyBroken);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const focusTitle = useRef(false);
   boardRef.current = board;
+  fileRef.current = file;
+  bodyBrokenRef.current = bodyBroken;
   const [focusId, setFocusId] = useState("");
   const imageKey = board.images.map((item) => item.id).join(" ");
   const notice: Notice = broken
@@ -228,17 +180,35 @@ export function BoardTool() {
   }, []);
 
   useEffect(() => {
-    if (broken) return;
-    const id = window.setTimeout(() => {
+    if (!focusTitle.current) return;
+    focusTitle.current = false;
+    titleRef.current?.focus();
+  }, [file.active]);
+
+  useEffect(() => {
+    if (catalogBroken || bodyBroken) return;
+    const id = file.active;
+    const timer = window.setTimeout(() => {
       try {
-        saveBoard(board);
+        saveBoardBody(id, board);
         setFailed(false);
       } catch {
         setFailed(true);
       }
     }, 200);
-    return () => window.clearTimeout(id);
-  }, [board, broken]);
+    return () => window.clearTimeout(timer);
+  }, [board, file.active, catalogBroken, bodyBroken]);
+
+  useEffect(() => {
+    return () => {
+      if (catalogBroken || bodyBrokenRef.current) return;
+      try {
+        saveBoardBody(fileRef.current.active, boardRef.current);
+      } catch {
+        // Leaving the tool cannot show the error. The next edit tries again.
+      }
+    };
+  }, [catalogBroken]);
 
   useEffect(() => {
     const ids = imageKey ? imageKey.split(" ") : [];
@@ -308,6 +278,7 @@ export function BoardTool() {
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLInputElement) return;
       const typing = event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement;
       const command = event.ctrlKey || event.metaKey;
       if (command && event.key.toLowerCase() === "z") {
@@ -603,7 +574,171 @@ export function BoardTool() {
 
   function forgetImages(ids: string[]) {
     const alive = new Set([...past.current, boardRef.current, ...future.current].flatMap((item) => item.images.map((image) => image.id)));
-    for (const id of ids) if (!alive.has(id)) void deleteBoardImage(id).catch(() => {});
+    const elsewhere = imageIdsElsewhere(fileRef.current, fileRef.current.active);
+    for (const id of ids) {
+      if (alive.has(id) || elsewhere === null || elsewhere.has(id)) continue;
+      void deleteBoardImage(id).catch(() => {});
+    }
+  }
+
+  function commitDrafts() {
+    const figure = shapeRef.current;
+    shapeRef.current = null;
+    setShapeDraft(null);
+    if (figure) {
+      const ready = normalizeShape(figure);
+      if (ready) record((current) => ({ ...current, shapes: [...current.shapes, ready] }));
+    }
+    const stroke = draftRef.current;
+    draftRef.current = null;
+    setDraft(null);
+    if (stroke) record((current) => ({ ...current, strokes: [...current.strokes, stroke] }));
+    selectDrag.current = null;
+    marqueeRef.current = null;
+    setMarquee(null);
+    drag.current = null;
+    endGesture();
+    setSelected([]);
+  }
+
+  function dropUndoImages() {
+    const kept = new Set(boardRef.current.images.map((image) => image.id));
+    const seen = [...past.current, ...future.current].flatMap((item) => item.images.map((image) => image.id));
+    past.current = [];
+    future.current = [];
+    setHist((value) => value + 1);
+    forgetImages(seen.filter((id) => !kept.has(id)));
+  }
+
+  function showBoard(next: BoardFile, brokenBody: boolean) {
+    fileRef.current = next;
+    setFile(next);
+    setBodyBroken(brokenBody);
+    const loaded = brokenBody ? emptyBoard() : loadBoardBody(next.active).board;
+    if (!brokenBody) put(loaded);
+    else {
+      boardRef.current = emptyBoard();
+      setBoard(emptyBoard());
+    }
+    if (view.current) {
+      view.current.scrollLeft = 0;
+      view.current.scrollTop = 0;
+    }
+    setZoom(1);
+  }
+
+  function persist(next: BoardFile) {
+    saveBoardFile(next);
+    if (!bodyBroken) saveBoardBody(file.active, boardRef.current);
+  }
+
+  function openBoard(id: string) {
+    if (catalogBroken || id === file.active) return;
+    setMenu(null);
+    if (!bodyBroken) {
+      commitDrafts();
+      try {
+        persist({ ...file, active: file.active });
+        setFailed(false);
+      } catch {
+        setFailed(true);
+        return;
+      }
+      dropUndoImages();
+    } else {
+      past.current = [];
+      future.current = [];
+    }
+    let next: BoardFile;
+    try {
+      next = { ...fileRef.current, active: id };
+      saveBoardFile(next);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+      return;
+    }
+    const loaded = loadBoardBody(id);
+    showBoard(next, loaded.broken);
+    if (!loaded.broken) put(loaded.board);
+  }
+
+  function addBoard() {
+    if (catalogBroken) return;
+    setMenu(null);
+    if (!bodyBroken) {
+      commitDrafts();
+      try {
+        saveBoardBody(file.active, boardRef.current);
+        setFailed(false);
+      } catch {
+        setFailed(true);
+        return;
+      }
+      dropUndoImages();
+    }
+    const id = crypto.randomUUID();
+    const next: BoardFile = { active: id, boards: [...fileRef.current.boards, { id, title: "" }] };
+    try {
+      saveBoardBody(id, emptyBoard());
+      saveBoardFile(next);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+      return;
+    }
+    focusTitle.current = true;
+    showBoard(next, false);
+    put(emptyBoard());
+  }
+
+  function renameBoard(title: string) {
+    if (catalogBroken) return;
+    const next: BoardFile = {
+      ...file,
+      boards: file.boards.map((item) => (item.id === file.active ? { ...item, title } : item)),
+    };
+    try {
+      saveBoardFile(next);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+      return;
+    }
+    fileRef.current = next;
+    setFile(next);
+  }
+
+  function deleteBoard() {
+    if (catalogBroken || bodyBroken || file.boards.length < 2) return;
+    setMenu(null);
+    const index = file.boards.findIndex((item) => item.id === file.active);
+    const removed = file.active;
+    const rest = file.boards.filter((item) => item.id !== removed);
+    const next: BoardFile = { active: rest[Math.max(0, index - 1)].id, boards: rest };
+    const doomed = new Set(
+      [...past.current, boardRef.current, ...future.current].flatMap((item) => item.images.map((image) => image.id)),
+    );
+    try {
+      saveBoardFile(next);
+      if (!bodyBroken) removeBoardBody(removed);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+      return;
+    }
+    past.current = [];
+    future.current = [];
+    setHist((value) => value + 1);
+    const loaded = loadBoardBody(next.active);
+    showBoard(next, loaded.broken);
+    if (!loaded.broken) put(loaded.board);
+    if (!bodyBroken) {
+      const elsewhere = imageIdsElsewhere(next, "");
+      if (elsewhere) {
+        for (const id of doomed) if (!elsewhere.has(id)) void deleteBoardImage(id).catch(() => {});
+      }
+    }
   }
 
   function removeImage(id: string) {
@@ -730,6 +865,35 @@ export function BoardTool() {
 
   return (
     <section className="slate" aria-label={t("boardTool")}>
+      {!catalogBroken && (
+        <div className="slate-boards" role="tablist" aria-label={t("boards")}>
+          {file.boards.map((item) =>
+            item.id === file.active ? (
+              <input
+                key={item.id}
+                ref={titleRef}
+                role="tab"
+                aria-selected="true"
+                aria-label={t("boardTitle")}
+                placeholder={t("untitled")}
+                value={item.title}
+                onChange={(event) => renameBoard(event.target.value)}
+              />
+            ) : (
+              <button key={item.id} type="button" role="tab" aria-selected="false" onClick={() => openBoard(item.id)}>
+                {item.title.trim() || t("untitled")}
+              </button>
+            ),
+          )}
+          <button type="button" onClick={addBoard}>
+            <Plus />
+            {t("newBoard")}
+          </button>
+          <button type="button" aria-label={t("deleteBoard")} title={t("deleteBoard")} disabled={bodyBroken || file.boards.length < 2} onClick={deleteBoard}>
+            <Trash2 />
+          </button>
+        </div>
+      )}
       <div className="row slate-tools" role="toolbar" aria-label={t("boardTool")} ref={tools}>
         <span className="tool-split">
           <button type="button" aria-pressed={mode === brushMode} disabled={broken} onClick={() => setMode(brushMode)}>
@@ -984,69 +1148,4 @@ function measure(file: File) {
     };
     image.src = url;
   });
-}
-
-function TextBox({
-  item,
-  writing,
-  onChange,
-  onRemove,
-  onFinish,
-}: {
-  item: BoardText;
-  writing: string;
-  onChange: (text: string) => void;
-  onRemove: () => void;
-  onFinish: () => void;
-}) {
-  return (
-    <textarea
-      id={`slate-text-${item.id}`}
-      className="slate-text"
-      style={{ left: item.x, top: item.y }}
-      aria-label={writing}
-      value={item.text}
-      rows={1}
-      onPointerDown={(event) => event.stopPropagation()}
-      onChange={(event) => onChange(event.target.value)}
-      onBlur={() => {
-        onFinish();
-        if (!item.text.trim()) onRemove();
-      }}
-    />
-  );
-}
-
-function Picture({
-  item,
-  url,
-  label,
-  onRemove,
-  onDragDown,
-  onDragMove,
-  onDragEnd,
-}: {
-  item: BoardImage;
-  url: string;
-  label: string;
-  onRemove: () => void;
-  onDragDown: (event: ReactPointerEvent) => void;
-  onDragMove: (event: ReactPointerEvent) => void;
-  onDragEnd: () => void;
-}) {
-  return (
-    <div
-      className="slate-image"
-      style={{ left: item.x, top: item.y, width: item.w, height: item.h }}
-      onPointerDown={onDragDown}
-      onPointerMove={onDragMove}
-      onPointerUp={onDragEnd}
-      onPointerCancel={onDragEnd}
-    >
-      {url ? <img src={url} alt="" draggable={false} /> : <div className="slate-missing" />}
-      <button type="button" className="icon-btn" aria-label={label} title={label} onPointerDown={(event) => event.stopPropagation()} onClick={onRemove}>
-        <Trash2 />
-      </button>
-    </div>
-  );
 }

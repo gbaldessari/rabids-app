@@ -5,10 +5,12 @@ use librqbit::{
     Session, SessionOptions, SessionPersistenceConfig, TorrentStatsState,
 };
 use serde::Serialize;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
 use tokio::sync::OnceCell;
 
-use crate::DownloadProgress;
+use crate::download::DownloadProgress;
+use crate::{err, i18n};
 
 static SESSION: OnceCell<Arc<Session>> = OnceCell::const_new();
 
@@ -318,9 +320,35 @@ fn format_eta(secs: u64) -> String {
     }
 }
 
+#[tauri::command]
+pub(crate) async fn pick_torrent(window: WebviewWindow) -> Result<Option<String>, String> {
+    let Some(path) = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .add_filter(i18n::tr("Torrent", "Torrent"), &["torrent"])
+        .blocking_pick_file()
+    else {
+        return Ok(None);
+    };
+    Ok(Some(
+        path.into_path()
+            .map_err(err)?
+            .to_string_lossy()
+            .into_owned(),
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::torrent_state;
+
+    #[test]
+    fn accepts_a_magnet() {
+        assert!(super::parse("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567").is_ok());
+        assert!(super::parse("https://example.com/a").is_err());
+        assert!(super::parse("magnet:?xt=urn:btih:abc def").is_err());
+    }
 
     #[test]
     fn labels_a_torrent() {

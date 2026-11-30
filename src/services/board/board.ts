@@ -1,4 +1,5 @@
 export const BOARD_KEY = "rabids-board";
+export const BOARDS_KEY = "rabids-boards";
 
 export const PAGE_W = 2400;
 export const PAGE_H = 1600;
@@ -24,13 +25,17 @@ export type BoardShape = {
   fill: BoardColor | null;
 };
 export type Board = { strokes: Stroke[]; texts: BoardText[]; images: BoardImage[]; shapes: BoardShape[] };
+export type BoardMeta = { id: string; title: string };
+export type BoardFile = { active: string; boards: BoardMeta[] };
 export type ItemRef = { kind: "stroke" | "shape" | "text" | "image"; id: string };
 export type Box = { x: number; y: number; w: number; h: number };
 
 const TEXT_W = 200;
 const TEXT_H = 72;
 
-const EMPTY: Board = { strokes: [], texts: [], images: [], shapes: [] };
+export function emptyBoard(): Board {
+  return { strokes: [], texts: [], images: [], shapes: [] };
+}
 const SHAPES: ShapeKind[] = ["rect", "ellipse", "arrow", "line"];
 
 function openShape(kind: ShapeKind) {
@@ -135,7 +140,7 @@ function parseImage(value: unknown, seen: Set<string>): BoardImage {
 }
 
 export function parseBoard(raw: string | null): Board {
-  if (raw == null) return { strokes: [], texts: [], images: [], shapes: [] };
+  if (raw == null) return emptyBoard();
   const board = asRecord(JSON.parse(raw));
   if (!Array.isArray(board.strokes) || !Array.isArray(board.texts) || !Array.isArray(board.images)) {
     throw new Error("board");
@@ -373,15 +378,90 @@ export function withoutItems(board: Board, items: ItemRef[]): Board {
   };
 }
 
-export function loadBoard(): { board: Board; broken: boolean } {
+type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+export function boardBodyKey(id: string) {
+  return `${BOARD_KEY}:${id}`;
+}
+
+export function parseBoardFile(raw: string): BoardFile {
+  const file = asRecord(JSON.parse(raw));
+  if (typeof file.active !== "string" || !file.active || !Array.isArray(file.boards) || file.boards.length === 0) {
+    throw new Error("board");
+  }
+  const seen = new Set<string>();
+  const boards = file.boards.map((item) => {
+    const board = asRecord(item);
+    if (typeof board.id !== "string" || !board.id || typeof board.title !== "string" || seen.has(board.id)) throw new Error("board");
+    seen.add(board.id);
+    return { id: board.id, title: board.title };
+  });
+  if (!seen.has(file.active)) throw new Error("board");
+  return { active: file.active, boards };
+}
+
+export function loadBoardBody(id: string, store: Store = localStorage): { board: Board; broken: boolean } {
+  const raw = store.getItem(boardBodyKey(id));
+  if (raw == null) return { board: emptyBoard(), broken: false };
   try {
-    return { board: parseBoard(localStorage.getItem(BOARD_KEY)), broken: false };
+    return { board: parseBoard(raw), broken: false };
   } catch {
-    return { board: EMPTY, broken: true };
+    return { board: emptyBoard(), broken: true };
   }
 }
 
-// ponytail: localStorage tops out around 5 MB. Move the board to a file in app data if drawings outgrow it.
-export function saveBoard(board: Board) {
-  localStorage.setItem(BOARD_KEY, JSON.stringify(board));
+// ponytail: localStorage tops out around 5 MB per key. One key per board, not one array of every drawing.
+export function saveBoardBody(id: string, board: Board, store: Store = localStorage) {
+  store.setItem(boardBodyKey(id), JSON.stringify(board));
+}
+
+export function saveBoardFile(file: BoardFile, store: Store = localStorage) {
+  store.setItem(BOARDS_KEY, JSON.stringify(parseBoardFile(JSON.stringify(file))));
+}
+
+export function removeBoardBody(id: string, store: Store = localStorage) {
+  store.removeItem(boardBodyKey(id));
+}
+
+// Null means some other board could not be read, so its images must stay.
+export function imageIdsElsewhere(file: BoardFile, exceptId: string, store: Store = localStorage): Set<string> | null {
+  const ids = new Set<string>();
+  for (const entry of file.boards) {
+    if (entry.id === exceptId) continue;
+    const raw = store.getItem(boardBodyKey(entry.id));
+    if (raw == null) continue;
+    try {
+      for (const image of parseBoard(raw).images) ids.add(image.id);
+    } catch {
+      return null;
+    }
+  }
+  return ids;
+}
+
+export function loadBoards(store: Store = localStorage): { file: BoardFile; broken: boolean } {
+  const raw = store.getItem(BOARDS_KEY);
+  if (raw != null) {
+    try {
+      return { file: parseBoardFile(raw), broken: false };
+    } catch {
+      return { file: { active: "", boards: [] }, broken: true };
+    }
+  }
+  const id = crypto.randomUUID();
+  const file: BoardFile = { active: id, boards: [{ id, title: "" }] };
+  const legacy = store.getItem(BOARD_KEY);
+  try {
+    if (legacy != null) {
+      parseBoard(legacy);
+      store.setItem(boardBodyKey(id), legacy);
+    } else {
+      store.setItem(boardBodyKey(id), JSON.stringify(emptyBoard()));
+    }
+    store.setItem(BOARDS_KEY, JSON.stringify(file));
+    if (legacy != null) store.removeItem(BOARD_KEY);
+  } catch {
+    return { file, broken: true };
+  }
+  return { file, broken: false };
 }

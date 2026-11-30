@@ -1,0 +1,20 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export const AUDIO_EXT = ["ogg", "opus", "mp3", "wav", "m4a", "webm", "flac"] as const;
+
+export type AudioLang = "auto" | "es" | "en";
+
+export type Transcript = {
+  language: string;
+  probability: number;
+  duration: number;
+  segments: { start: number; end: number; text: string }[];
+};
+
+export function pickAudio() {
+  return invoke<string | null>("pick_audio");
+}
+
+export function transcribeAudio(path: string, lang: AudioLang) {
+  return invoke<Transcript>("transcribe_audio", { path, lang });
+}

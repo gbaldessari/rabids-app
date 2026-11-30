@@ -1,4 +1,4 @@
-import { arrowEnd, fittedSize, hitItem, hitsStroke, insidePolygon, normalizeShape, pagePoint, parseBoard, shapeContains, translate, zoomScroll } from "./board.ts";
+import { arrowEnd, BOARD_KEY, BOARDS_KEY, boardBodyKey, emptyBoard, fittedSize, hitItem, hitsStroke, imageIdsElsewhere, insidePolygon, loadBoardBody, loadBoards, normalizeShape, pagePoint, parseBoard, parseBoardFile, saveBoardBody, saveBoardFile, shapeContains, translate, zoomScroll } from "./board.ts";
 
 function check(cond: boolean, message: string) {
   if (!cond) throw new Error(message);
@@ -96,3 +96,52 @@ const line = parseBoard(
 );
 check(line.shapes[0].kind === "line", "line");
 check(zoomScroll(100, 200, 1, 2) === 300, "zoom");
+
+function memory() {
+  const map = new Map<string, string>();
+  return {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => map.set(key, value),
+    removeItem: (key: string) => map.delete(key),
+  };
+}
+
+function blowsFile(raw: string) {
+  try {
+    parseBoardFile(raw);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+check(blowsFile('{"active":"a","boards":[]}'), "empty list");
+check(blowsFile('{"active":"nope","boards":[{"id":"a","title":""}]}'), "missing active");
+check(blowsFile('{"active":"a","boards":[{"id":"a","title":""},{"id":"a","title":"otra"}]}'), "duplicate board");
+
+const legacy = memory();
+legacy.setItem(BOARD_KEY, JSON.stringify({ strokes: [], texts: [{ id: "t", x: 1, y: 2, text: "hola" }], images: [] }));
+const migrated = loadBoards(legacy);
+check(!migrated.broken && migrated.file.boards.length === 1, "migrated");
+check(legacy.getItem(BOARD_KEY) === null, "legacy dropped");
+check(loadBoardBody(migrated.file.active, legacy).board.texts[0].text === "hola", "legacy body");
+check(loadBoards(legacy).file.active === migrated.file.active, "migrate once");
+
+const brokenLegacy = memory();
+brokenLegacy.setItem(BOARD_KEY, "{");
+const kept = loadBoards(brokenLegacy);
+check(kept.broken && brokenLegacy.getItem(BOARDS_KEY) === null && brokenLegacy.getItem(BOARD_KEY) === "{", "keeps broken legacy");
+
+const store = memory();
+const first = loadBoards(store);
+const drawing = parseBoard(JSON.stringify({ strokes: [{ id: "s", color: "ink", size: 3, points: [{ x: 0, y: 0 }] }], texts: [], images: [{ id: "img", x: 0, y: 0, w: 10, h: 10 }] }));
+saveBoardBody(first.file.active, drawing, store);
+const second = { id: "b2", title: "dos" };
+const file = { active: second.id, boards: [...first.file.boards, second] };
+saveBoardFile(file, store);
+saveBoardBody(second.id, emptyBoard(), store);
+check(loadBoardBody(first.file.active, store).board.images[0].id === "img", "first kept");
+check(loadBoardBody(second.id, store).board.strokes.length === 0, "second empty");
+check(imageIdsElsewhere(file, second.id, store)?.has("img") === true, "image on the other board");
+store.setItem(boardBodyKey(second.id), "{");
+check(imageIdsElsewhere(file, first.file.active, store) === null, "unreadable sibling");
