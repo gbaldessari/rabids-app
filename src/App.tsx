@@ -24,6 +24,7 @@ import {
   Maximize,
   Minimize,
   Pause,
+  PenLine,
   Play,
   Plus,
   RefreshCw,
@@ -37,13 +38,34 @@ import {
   VolumeX,
   WandSparkles,
 } from "lucide-react";
+import { BoardTool } from "./SlateTool";
 import { dropHits, firstAccepted } from "./dropHit";
 import { I18nProvider, useI18n } from "./i18n";
 import { loadNotes, Note, saveNotes } from "./notes";
 import { applyTheme, savedTheme, ThemePref } from "./theme";
 import "./App.css";
 
-type Tool = "passwords" | "audio" | "download" | "torrents" | "cut" | "extract" | "convert" | "notes" | "settings";
+type Tool = "passwords" | "audio" | "download" | "torrents" | "cut" | "extract" | "convert" | "notes" | "board" | "settings";
+const TOOL_KEY = "rabids-tool";
+
+function savedTool(): Tool | null {
+  const value = localStorage.getItem(TOOL_KEY);
+  if (
+    value === "passwords" ||
+    value === "audio" ||
+    value === "download" ||
+    value === "torrents" ||
+    value === "cut" ||
+    value === "extract" ||
+    value === "convert" ||
+    value === "notes" ||
+    value === "board" ||
+    value === "settings"
+  ) {
+    return value;
+  }
+  return null;
+}
 type Notice = { text: string; error?: boolean } | null;
 type GeneratorOptions = {
   length: number;
@@ -133,9 +155,9 @@ function Boot() {
 
 function Shell() {
   const { t } = useI18n();
-  const [tool, setTool] = useState<Tool>("passwords");
+  const [tool, setTool] = useState<Tool>(() => savedTool() ?? "passwords");
   const [tune, setTune] = useState<{ kind: number; hue: number } | null>(null);
-  const [view, setView] = useState<"list" | "detail">("list");
+  const [view, setView] = useState<"list" | "detail">(() => (savedTool() ? "detail" : "list"));
 
   useEffect(() => {
     const block = (event: DragEvent) => {
@@ -150,6 +172,7 @@ function Shell() {
   }, []);
 
   const open = (next: Tool) => {
+    localStorage.setItem(TOOL_KEY, next);
     setTool(next);
     setView("detail");
     setTune((prev) => {
@@ -236,6 +259,14 @@ function Shell() {
             <StickyNote />
             <span>{t("notesTool")}</span>
           </button>
+          <button
+            className={tool === "board" && tune ? "nav glitch-hit" : "nav"}
+            aria-current={tool === "board"}
+            onClick={() => open("board")}
+          >
+            <PenLine />
+            <span>{t("boardTool")}</span>
+          </button>
         </nav>
         <div className="sidebar-footer">
           <button className="nav" title={t("settings")} aria-current={tool === "settings"} onClick={() => open("settings")}>
@@ -279,6 +310,11 @@ function Shell() {
             <div className="pane">
               <h2>{t("notesTool")}</h2>
               <NotesTool />
+            </div>
+          ) : tool === "board" ? (
+            <div className="pane">
+              <h2>{t("boardTool")}</h2>
+              <BoardTool />
             </div>
           ) : tool === "settings" ? (
             <div className="pane">
