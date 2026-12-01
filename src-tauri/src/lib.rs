@@ -13,7 +13,8 @@ use std::{
     time::Duration,
 };
 
-use tauri::{Manager, RunEvent};
+use tauri::{Manager, RunEvent, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
 
 pub(crate) fn err(e: impl ToString) -> String {
     e.to_string()
@@ -49,6 +50,86 @@ pub(crate) fn no_window(cmd: &mut Command) {
         const CREATE_NO_WINDOW: u32 = 0x08000000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
+}
+
+const IMAGE_EXT: &[&str] = &[
+    "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "ico",
+];
+
+#[tauri::command]
+async fn pick_board_image(window: WebviewWindow) -> Result<Option<String>, String> {
+    let Some(path) = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .add_filter(i18n::tr("Imagen", "Image"), IMAGE_EXT)
+        .blocking_pick_file()
+    else {
+        return Ok(None);
+    };
+    Ok(Some(
+        path.into_path()
+            .map_err(err)?
+            .to_string_lossy()
+            .into_owned(),
+    ))
+}
+
+#[tauri::command]
+fn read_board_image(path: String) -> Result<String, String> {
+    let file = PathBuf::from(&path);
+    let ext = file
+        .extension()
+        .and_then(|item| item.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if !IMAGE_EXT.contains(&ext.as_str()) {
+        return Err(i18n::tr(
+            "Ese archivo no sirve aquí",
+            "That file does not work here",
+        ));
+    }
+    let bytes = std::fs::read(&file).map_err(|_| {
+        i18n::tr("No se pudo leer la imagen", "Could not read the image")
+    })?;
+    if bytes.len() > 8 * 1024 * 1024 {
+        return Err(i18n::tr(
+            "La imagen pesa más de 8 MB.",
+            "The image is larger than 8 MB.",
+        ));
+    }
+    Ok(b64(&bytes))
+}
+
+fn b64(bytes: &[u8]) -> String {
+    const TABLE: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    let mut index = 0;
+    while index + 3 <= bytes.len() {
+        let value = ((bytes[index] as u32) << 16)
+            | ((bytes[index + 1] as u32) << 8)
+            | (bytes[index + 2] as u32);
+        out.push(TABLE[((value >> 18) & 63) as usize] as char);
+        out.push(TABLE[((value >> 12) & 63) as usize] as char);
+        out.push(TABLE[((value >> 6) & 63) as usize] as char);
+        out.push(TABLE[(value & 63) as usize] as char);
+        index += 3;
+    }
+    let rest = bytes.len() - index;
+    if rest == 1 {
+        let value = (bytes[index] as u32) << 16;
+        out.push(TABLE[((value >> 18) & 63) as usize] as char);
+        out.push(TABLE[((value >> 12) & 63) as usize] as char);
+        out.push('=');
+        out.push('=');
+    } else if rest == 2 {
+        let value = ((bytes[index] as u32) << 16) | ((bytes[index + 1] as u32) << 8);
+        out.push(TABLE[((value >> 18) & 63) as usize] as char);
+        out.push(TABLE[((value >> 12) & 63) as usize] as char);
+        out.push(TABLE[((value >> 6) & 63) as usize] as char);
+        out.push('=');
+    }
+    out
 }
 
 #[tauri::command]
@@ -139,6 +220,8 @@ pub fn run() {
             download::download_media,
             download::cancel_download,
             show_in_folder,
+            pick_board_image,
+            read_board_image,
             set_language
         ])
         .build(tauri::generate_context!())
@@ -165,5 +248,11 @@ mod tests {
             explorer_path(Path::new(r"\\?\UNC\server\share\a.mp4")),
             r"\\server\share\a.mp4"
         );
+    }
+
+    #[test]
+    fn image_bytes_encode() {
+        assert_eq!(b64(b"hi"), "aGk=");
+        assert_eq!(b64(&[0, 1, 2, 3]), "AAECAw==");
     }
 }

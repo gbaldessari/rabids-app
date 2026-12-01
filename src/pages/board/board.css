@@ -238,3 +238,29 @@ button.swatch[aria-pressed="true"] {
 .slate-image {
   cursor: grab;
 }
+
+.slate-resize {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--text);
+  background: var(--panel);
+  cursor: nwse-resize;
+  opacity: 0;
+}
+
+.slate-image:hover .slate-resize,
+.slate-image:focus-within .slate-resize {
+  opacity: 1;
+}
+
+.slate-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
+}

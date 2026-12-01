@@ -76,6 +76,14 @@ export function fittedSize(width: number, height: number) {
   return { w: Math.max(1, Math.round(width * scale)), h: Math.max(1, Math.round(height * scale)) };
 }
 
+export function imageScale(width: number, height: number, scale: number) {
+  const longest = Math.max(width, height);
+  if (!(longest > 0) || !(scale > 0)) return { w: Math.max(1, Math.round(width)), h: Math.max(1, Math.round(height)) };
+  const next = Math.min(2000, Math.max(24, longest * scale));
+  const factor = next / longest;
+  return { w: Math.max(1, Math.round(width * factor)), h: Math.max(1, Math.round(height * factor)) };
+}
+
 function finite(value: unknown) {
   if (typeof value !== "number" || !Number.isFinite(value)) throw new Error("board");
   return value;

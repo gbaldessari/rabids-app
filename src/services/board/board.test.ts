@@ -1,4 +1,5 @@
-import { arrowEnd, BOARD_KEY, BOARDS_KEY, boardBodyKey, emptyBoard, fillFace, fillHoleIds, fillRegions, fillTarget, fittedSize, hitItem, hitsStroke, imageIdsElsewhere, insideLoops, insidePolygon, loadBoardBody, loadBoards, normalizeShape, pagePoint, paintAt, parseBoard, parseBoardFile, saveBoardBody, saveBoardFile, shapeContains, translate, zoomScroll } from "./board.ts";
+import { arrowEnd, BOARD_KEY, BOARDS_KEY, boardBodyKey, emptyBoard, fillFace, fillHoleIds, fillRegions, fillTarget, fittedSize,
+  imageScale, hitItem, hitsStroke, imageIdsElsewhere, insideLoops, insidePolygon, loadBoardBody, loadBoards, normalizeShape, pagePoint, paintAt, parseBoard, parseBoardFile, saveBoardBody, saveBoardFile, shapeContains, translate, zoomScroll } from "./board.ts";
 
 function check(cond: boolean, message: string) {
   if (!cond) throw new Error(message);
@@ -45,6 +46,10 @@ const big = fittedSize(1000, 500);
 const small = fittedSize(40, 20);
 check(big.w === 360 && big.h === 180, "cap");
 check(small.w === 40 && small.h === 20, "keep");
+const grown = imageScale(100, 50, 30);
+const shrunk = imageScale(100, 50, 0.1);
+check(grown.w === 2000 && grown.h === 1000, "grow");
+check(shrunk.w === 24 && shrunk.h === 12, "shrink");
 const zoomed = pagePoint(1123, 618, { a: 1.3, b: 0, c: 0, d: 1.3, e: 396.1875, f: 152.84375 });
 check(zoomed.x === 559.1 && zoomed.y === 357.8, "zoom");
 const plain = pagePoint(110, 70, { a: 1, b: 0, c: 0, d: 1, e: 10, f: 20 });

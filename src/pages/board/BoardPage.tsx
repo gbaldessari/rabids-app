@@ -1,4 +1,6 @@
 import { PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { ArrowUpRight, ChevronDown, Circle, CircleAlert, CircleCheck, Eraser, ImagePlus, Minus, MousePointer2, PaintBucket, Pencil, Plus, Redo2, Square, Trash2, Type, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import {
   Board,
@@ -19,6 +21,7 @@ import {
   loopsPath,
   paintAt,
   fittedSize,
+  imageScale,
   hitItem,
   hitsShape,
   hitsStroke,
@@ -38,6 +41,8 @@ import {
   zoomScroll,
 } from "../../services/board/board";
 import { deleteBoardImage, getBoardImage, putBoardImage } from "../../services/board/boardImages";
+import { inApp } from "../../commons/command";
+import { dropHits, firstAccepted } from "../../commons/dropHit";
 import { useI18n } from "../../commons/i18n";import { Figure } from "./subcomponents/Figure";
 import { Ink } from "./subcomponents/Ink";
 import { Picture } from "./subcomponents/Picture";
@@ -45,6 +50,7 @@ import { TextBox } from "./subcomponents/TextBox";
 import "./board.css";
 
 const IMAGE_LIMIT = 8 * 1024 * 1024;
+const IMAGE_EXT = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "ico"] as const;
 const PALETTE = [
   "#000000", "#7f7f7f", "#880000", "#ee0000", "#ff8800", "#ffff00", "#00aa00", "#00cc88",
   "#ffffff", "#c3c3c3", "#ffcccc", "#ffaaaa", "#aaffaa", "#00ffff", "#0000ff", "#8800ff",
@@ -85,6 +91,7 @@ function fromChannels(red: number, green: number, blue: number) {
 }
 type Notice = { text: string; error?: boolean } | null;
 type Drag = { id: string; kind: "image" | "text"; x: number; y: number; ox: number; oy: number };
+type Resize = { id: string; x: number; y: number; w: number; h: number; ox: number; oy: number };
 type Pan = { x: number; y: number; left: number; top: number };
 type SelectDrag = { ox: number; oy: number; base: Board; ids: ItemRef[] };
 
@@ -141,6 +148,7 @@ export function BoardPage() {
   const draftRef = useRef<Stroke | null>(null);
   const shapeRef = useRef<BoardShape | null>(null);
   const drag = useRef<Drag | null>(null);
+  const resize = useRef<Resize | null>(null);
   const pan = useRef<Pan | null>(null);
   const gesture = useRef<Board | null>(null);
   const selectDrag = useRef<SelectDrag | null>(null);
@@ -151,6 +159,8 @@ export function BoardPage() {
   const past = useRef<Board[]>([]);
   const future = useRef<Board[]>([]);
   const tools = useRef<HTMLDivElement>(null);
+  const zone = useRef<HTMLElement>(null);
+  const addImageRef = useRef<(file: File, where?: Point) => Promise<void>>(async () => {});
   const fileRef = useRef(file);
   const bodyBrokenRef = useRef(bodyBroken);
   const titleRef = useRef<HTMLInputElement>(null);
@@ -235,6 +245,48 @@ export function BoardPage() {
       created.forEach((url) => URL.revokeObjectURL(url));
     };
   }, [imageKey]);
+
+  useEffect(() => {
+    if (!inApp() || broken) return;
+    let webview;
+    try {
+      webview = getCurrentWebview();
+    } catch {
+      return;
+    }
+    let unlisten = () => {};
+    let dead = false;
+    webview
+      .onDragDropEvent((event) => {
+        const el = zone.current;
+        if (!el || dead) return;
+        const payload = event.payload;
+        if (payload.type !== "drop") return;
+        const root = document.getElementById("root");
+        const zoom = Number.parseFloat(root ? getComputedStyle(root).getPropertyValue("zoom") : "");
+        const factor = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+        if (!dropHits(el.getBoundingClientRect(), payload.position, window.devicePixelRatio, factor)) return;
+        const path = firstAccepted(payload.paths, IMAGE_EXT);
+        if (!path) {
+          setImageError(t("wrongFile"));
+          return;
+        }
+        void fileAt(path)
+          .then((file) => addImageRef.current(file))
+          .catch((err: unknown) => setImageError(String(err)));
+      })
+      .then(
+        (fn) => {
+          if (dead) fn();
+          else unlisten = fn;
+        },
+        () => {},
+      );
+    return () => {
+      dead = true;
+      unlisten();
+    };
+  }, [broken, t]);
 
   function zoomAt(clientX: number, clientY: number, next: number) {
     if (next === zoom) return;
@@ -554,6 +606,31 @@ export function BoardPage() {
     endGesture();
   }
 
+  function beginResize(event: ReactPointerEvent, item: BoardImage) {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    hold(event);
+    if (!gesture.current) gesture.current = boardRef.current;
+    const origin = at(event);
+    resize.current = { id: item.id, x: item.x, y: item.y, w: item.w, h: item.h, ox: origin.x, oy: origin.y };
+  }
+
+  function resizeMove(event: ReactPointerEvent) {
+    const current = resize.current;
+    if (!current) return;
+    const now = at(event);
+    const span = Math.hypot(current.w + now.x - current.ox, current.h + now.y - current.oy);
+    const orig = Math.hypot(current.w, current.h);
+    const size = imageScale(current.w, current.h, orig > 0 ? span / orig : 1);
+    const value = boardRef.current;
+    put({ ...value, images: value.images.map((item) => (item.id === current.id ? { ...item, ...size } : item)) });
+  }
+
+  function resizeEnd() {
+    resize.current = null;
+    endGesture();
+  }
+
   function changeText(id: string, text: string) {
     if (!gesture.current) gesture.current = boardRef.current;
     const current = boardRef.current;
@@ -748,7 +825,7 @@ export function BoardPage() {
   }
 
   async function addImage(file: File, where?: Point) {
-    if (!file.type.startsWith("image/")) {
+    if (!isImageFile(file)) {
       setImageError(t("wrongFile"));
       return;
     }
@@ -769,6 +846,22 @@ export function BoardPage() {
       setImageError("");
     } catch {
       setImageError(t("imageFailed"));
+    }
+  }
+
+  addImageRef.current = addImage;
+
+  async function chooseImage() {
+    if (!inApp()) {
+      picker.current?.click();
+      return;
+    }
+    try {
+      const path = await invoke<string | null>("pick_board_image");
+      if (!path) return;
+      await addImage(await fileAt(path));
+    } catch (err) {
+      setImageError(String(err));
     }
   }
 
@@ -859,7 +952,21 @@ export function BoardPage() {
   const regions = fillRegions(board);
 
   return (
-    <section className="slate" aria-label={t("boardTool")}>
+    <section
+      className="slate"
+      aria-label={t("boardTool")}
+      ref={zone}
+      onDragOver={(event) => {
+        if ([...event.dataTransfer.types].includes("Files")) event.preventDefault();
+      }}
+      onDrop={(event) => {
+        if (inApp()) return;
+        const dropped = [...event.dataTransfer.files].find(isImageFile);
+        if (!dropped) return;
+        event.preventDefault();
+        void addImage(dropped);
+      }}
+    >
       {!catalogBroken && (
         <div className="slate-boards" role="tablist" aria-label={t("boards")}>
           {file.boards.map((item) =>
@@ -982,15 +1089,15 @@ export function BoardPage() {
           <Type />
           {t("noteBody")}
         </button>
-        <button type="button" disabled={broken} onClick={() => picker.current?.click()}>
+        <button type="button" disabled={broken} onClick={() => void chooseImage()}>
           <ImagePlus />
           {t("addImage")}
         </button>
         <input
           ref={picker}
+          className="slate-file"
           type="file"
           accept="image/*"
-          hidden
           onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = "";
@@ -1121,10 +1228,14 @@ export function BoardPage() {
               item={item}
               url={urls[item.id] ?? ""}
               label={t("deleteNote")}
+              resize={t("resizeImage")}
               onRemove={() => removeImage(item.id)}
               onDragDown={(event) => beginDrag(event, "image", item)}
               onDragMove={dragMove}
               onDragEnd={dragEnd}
+              onResizeDown={(event) => beginResize(event, item)}
+              onResizeMove={resizeMove}
+              onResizeEnd={resizeEnd}
             />
           ))}
           {selected.map((item) => {
@@ -1149,6 +1260,29 @@ export function BoardPage() {
       </div>
     </section>
   );
+}
+
+function isImageFile(file: File) {
+  if (file.type.startsWith("image/")) return true;
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  return (IMAGE_EXT as readonly string[]).includes(ext);
+}
+
+function imageMime(name: string) {
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
+  if (ext === "svg") return "image/svg+xml";
+  if (ext === "ico") return "image/x-icon";
+  return `image/${ext || "png"}`;
+}
+
+async function fileAt(path: string) {
+  const data = await invoke<string>("read_board_image", { path });
+  const binary = atob(data);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  const name = path.split(/[/\\]/).pop() ?? "image";
+  return new File([bytes], name, { type: imageMime(name) });
 }
 
 function measure(file: File) {
