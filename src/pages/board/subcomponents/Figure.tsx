@@ -6,7 +6,7 @@ function arrowHead(x2: number, y2: number, angle: number, size: number) {
   return `${x2},${y2} ${x2 + Math.cos(left) * size},${y2 + Math.sin(left) * size} ${x2 + Math.cos(right) * size},${y2 + Math.sin(right) * size}`;
 }
 
-export function Figure({ shape, marked }: { shape: BoardShape; marked?: boolean }) {
+export function Figure({ shape, marked, region }: { shape: BoardShape; marked?: boolean; region?: string }) {
   const stroke = marked ? "#67f7ff" : penPaint(shape.color);
   const fill = shape.fill ? penPaint(shape.fill) : "none";
   if (shape.kind === "line") {
@@ -36,18 +36,26 @@ export function Figure({ shape, marked }: { shape: BoardShape; marked?: boolean 
   }
   const framed = shapeFrame(shape);
   if (framed.w <= 0 || framed.h <= 0) return null;
-  if (framed.kind === "ellipse") {
-    return (
+  const cut = Boolean(region && shape.fill);
+  const body =
+    framed.kind === "ellipse" ? (
       <ellipse
         cx={framed.x + framed.w / 2}
         cy={framed.y + framed.h / 2}
         rx={framed.w / 2}
         ry={framed.h / 2}
-        fill={fill}
+        fill={cut ? "none" : fill}
         stroke={stroke}
         strokeWidth={PEN_SIZE}
       />
+    ) : (
+      <rect x={framed.x} y={framed.y} width={framed.w} height={framed.h} fill={cut ? "none" : fill} stroke={stroke} strokeWidth={PEN_SIZE} />
     );
-  }
-  return <rect x={framed.x} y={framed.y} width={framed.w} height={framed.h} fill={fill} stroke={stroke} strokeWidth={PEN_SIZE} />;
+  if (!cut || !region) return body;
+  return (
+    <g>
+      <path d={region} fillRule="evenodd" fill={fill} stroke="none" />
+      {body}
+    </g>
+  );
 }

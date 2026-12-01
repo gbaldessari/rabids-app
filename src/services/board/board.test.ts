@@ -1,4 +1,4 @@
-import { arrowEnd, BOARD_KEY, BOARDS_KEY, boardBodyKey, emptyBoard, fittedSize, hitItem, hitsStroke, imageIdsElsewhere, insidePolygon, loadBoardBody, loadBoards, normalizeShape, pagePoint, parseBoard, parseBoardFile, saveBoardBody, saveBoardFile, shapeContains, translate, zoomScroll } from "./board.ts";
+import { arrowEnd, BOARD_KEY, BOARDS_KEY, boardBodyKey, emptyBoard, fillFace, fillHoleIds, fillRegions, fillTarget, fittedSize, hitItem, hitsStroke, imageIdsElsewhere, insideLoops, insidePolygon, loadBoardBody, loadBoards, normalizeShape, pagePoint, paintAt, parseBoard, parseBoardFile, saveBoardBody, saveBoardFile, shapeContains, translate, zoomScroll } from "./board.ts";
 
 function check(cond: boolean, message: string) {
   if (!cond) throw new Error(message);
@@ -62,6 +62,77 @@ const square = [
   { x: 0, y: 10 },
 ];
 check(insidePolygon(square, { x: 5, y: 5 }) && !insidePolygon(square, { x: 15, y: 5 }), "polygon");
+
+function sheet(shapes: object[] = [], strokes: object[] = []) {
+  return { strokes, texts: [], images: [], shapes } as unknown as ReturnType<typeof emptyBoard>;
+}
+
+function loop(id: string, cx: number, cy: number, r: number) {
+  const points = [];
+  for (let i = 0; i < 48; i++) {
+    const angle = (i / 48) * Math.PI * 2;
+    points.push({ x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r });
+  }
+  points.push(points[0]);
+  return { id, color: "ink", size: 3, points, fill: null };
+}
+
+function disk(id: string, x: number, y: number, d: number, fill: string | null = null) {
+  return { id, kind: "ellipse", x, y, w: d, h: d, color: "ink", fill };
+}
+
+const rings = sheet([disk("o", 0, 0, 200), disk("m", 20, 20, 160), disk("i", 50, 50, 100)]);
+check(fillTarget(rings, { x: 100, y: 15 })?.id === "o", "ellipse ring");
+check(fillTarget(rings, { x: 100, y: 35 })?.id === "m", "ellipse mid");
+check(fillTarget(rings, { x: 100, y: 100 })?.id === "i", "ellipse center");
+check(fillHoleIds(rings, "shape", "o").join() === "m", "direct hole");
+check(fillHoleIds(rings, "shape", "m").join() === "i", "inner hole");
+const ringPainted = sheet([disk("o", 0, 0, 200, "red"), disk("m", 20, 20, 160), disk("i", 50, 50, 100)]);
+check((fillRegions(ringPainted).get("shape:o")?.match(/Z/g) ?? []).length === 2, "ring path");
+const pen = sheet([], [loop("big", 100, 100, 80), loop("small", 100, 100, 30)]);
+check(fillTarget(pen, { x: 100, y: 40 })?.id === "big", "pen ring");
+check(fillTarget(pen, { x: 100, y: 100 })?.id === "small", "pen center");
+check(fillHoleIds(pen, "stroke", "big").join() === "small", "pen hole");
+const penPainted = sheet([], [loop("big", 100, 100, 80), loop("small", 100, 100, 30)].map((item) => (item.id === "big" ? { ...item, fill: "red" } : item)));
+check((fillRegions(penPainted).get("stroke:big")?.match(/Z/g) ?? []).length === 2, "pen ring path");
+check(fillTarget(sheet([disk("a", 0, 0, 100), disk("b", 40, 0, 100)]), { x: 70, y: 50 })?.id === "b", "overlap");
+const overlap = sheet([disk("a", 0, 0, 100), disk("b", 40, 0, 100)]);
+const lens = fillFace(overlap, { x: 70, y: 50 });
+check(!!lens && insidePolygon(lens[0], { x: 70, y: 50 }) && !insidePolygon(lens[0], { x: 20, y: 50 }) && !insidePolygon(lens[0], { x: 120, y: 50 }), "lens");
+check(Math.min(...lens![0].map((point) => point.y)) < 8, "lens edge");
+const crescent = fillFace(overlap, { x: 20, y: 50 });
+check(!!crescent && insidePolygon(crescent[0], { x: 20, y: 50 }) && !insidePolygon(crescent[0], { x: 70, y: 50 }), "crescent");
+const ringFace = fillFace(rings, { x: 100, y: 15 });
+check(!!ringFace && ringFace.length > 1 && insideLoops(ringFace, { x: 100, y: 15 }) && !insideLoops(ringFace, { x: 100, y: 100 }), "ring face");
+const paintedLens = paintAt(overlap, { x: 70, y: 50 }, "red", "f1");
+check(paintedLens.fills.length === 1 && insideLoops(paintedLens.fills[0].loops, { x: 70, y: 50 }), "paint lens");
+check(paintAt(paintedLens, { x: 70, y: 50 }, "red", "f2").fills.length === 0, "toggle lens");
+
+function penLoop(id: string, cx: number, cy: number, r: number) {
+  const points = [];
+  for (let i = 0; i < 48; i++) {
+    const angle = (i / 48) * Math.PI * 2;
+    points.push({ x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r });
+  }
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 48) * Math.PI * 2;
+    points.push({ x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r });
+  }
+  return { id, color: "ink", size: 3, points, fill: null };
+}
+
+const penCross = sheet([], [penLoop("a", 50, 50, 40), penLoop("b", 90, 50, 40)]);
+const penLens = fillFace(penCross, { x: 70, y: 50 });
+check(!!penLens && insidePolygon(penLens[0], { x: 70, y: 50 }) && !insidePolygon(penLens[0], { x: 30, y: 50 }), "pen lens");
+const penBox = sheet(
+  [],
+  [
+    { id: "a", color: "ink", size: 3, points: [{ x: 0, y: 0 }, { x: 80, y: 0 }, { x: 80, y: 80 }], fill: null },
+    { id: "b", color: "ink", size: 3, points: [{ x: 80, y: 80 }, { x: 0, y: 80 }, { x: 0, y: 0 }], fill: null },
+  ],
+);
+const penSquare = fillFace(penBox, { x: 40, y: 40 });
+check(!!penSquare && insidePolygon(penSquare[0], { x: 40, y: 40 }) && !insidePolygon(penSquare[0], { x: 200, y: 200 }), "pen square");
 const withShape = parseBoard(
   JSON.stringify({
     strokes: [],

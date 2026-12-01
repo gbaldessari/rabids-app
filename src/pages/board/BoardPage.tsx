@@ -13,14 +13,16 @@ import {
   PEN_SIZE,
   Point,
   Stroke,
-  closedStroke,
   emptyBoard,
+  fillRegions,
+  hitsFill,
+  loopsPath,
+  paintAt,
   fittedSize,
   hitItem,
   hitsShape,
   hitsStroke,
   imageIdsElsewhere,
-  insidePolygon,
   itemBox,
   itemsInside,
   loadBoardBody,
@@ -31,7 +33,6 @@ import {
   removeBoardBody,
   saveBoardBody,
   saveBoardFile,
-  shapeContains,
   translate,
   withoutItems,
   zoomScroll,
@@ -517,21 +518,12 @@ export function BoardPage() {
       ...current,
       strokes: current.strokes.filter((stroke) => !hitsStroke(stroke, point, ERASER_RADIUS)),
       shapes: current.shapes.filter((shape) => !hitsShape(shape, point, ERASER_RADIUS)),
+      fills: (current.fills ?? []).filter((item) => !hitsFill(item, point, ERASER_RADIUS)),
     });
   }
 
   function fill(point: Point) {
-    record((current) => {
-      const shape = [...current.shapes].reverse().find((item) => (item.kind === "rect" || item.kind === "ellipse") && shapeContains(item, point));
-      if (shape) {
-        const next = shape.fill === color ? null : color;
-        return { ...current, shapes: current.shapes.map((item) => (item.id === shape.id ? { ...item, fill: next } : item)) };
-      }
-      const stroke = [...current.strokes].reverse().find((item) => closedStroke(item.points) && insidePolygon(item.points, point));
-      if (!stroke) return current;
-      const next = stroke.fill === color ? null : color;
-      return { ...current, strokes: current.strokes.map((item) => (item.id === stroke.id ? { ...item, fill: next } : item)) };
-    });
+    record((current) => paintAt(current, point, color, crypto.randomUUID()));
   }
 
   function beginDrag(event: ReactPointerEvent, kind: Drag["kind"], item: { id: string; x: number; y: number }) {
@@ -839,6 +831,7 @@ export function BoardPage() {
       texts: [...current.texts, ...source.texts.map((item) => ({ ...item, id: crypto.randomUUID(), x: round(item.x + dx), y: round(item.y + dy) }))],
       images: [...current.images, ...images],
       shapes: [...current.shapes, ...source.shapes.map((item) => ({ ...item, id: crypto.randomUUID(), x: round(item.x + dx), y: round(item.y + dy) }))],
+      fills: current.fills ?? [],
     }));
   }
 
@@ -862,6 +855,8 @@ export function BoardPage() {
       await pasteClip(cursor.current);
     }
   }
+
+  const regions = fillRegions(board);
 
   return (
     <section className="slate" aria-label={t("boardTool")}>
@@ -1079,12 +1074,34 @@ export function BoardPage() {
           onPointerCancel={up}
         >
           <svg className="slate-ink" width={PAGE_W} height={PAGE_H} aria-hidden="true">
+            {(board.fills ?? []).map((item) => (
+              <path
+                key={item.id}
+                d={loopsPath(item.loops)}
+                fillRule="evenodd"
+                fill={penPaint(item.color)}
+                stroke={penPaint(item.color)}
+                strokeWidth={PEN_SIZE}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            ))}
             {board.strokes.map((stroke) => (
-              <Ink key={stroke.id} stroke={stroke} marked={selected.some((item) => item.kind === "stroke" && item.id === stroke.id)} />
+              <Ink
+                key={stroke.id}
+                stroke={stroke}
+                region={regions.get(`stroke:${stroke.id}`)}
+                marked={selected.some((item) => item.kind === "stroke" && item.id === stroke.id)}
+              />
             ))}
             {draft && <Ink stroke={draft} />}
             {board.shapes.map((shape) => (
-              <Figure key={shape.id} shape={shape} marked={selected.some((item) => item.kind === "shape" && item.id === shape.id)} />
+              <Figure
+                key={shape.id}
+                shape={shape}
+                region={regions.get(`shape:${shape.id}`)}
+                marked={selected.some((item) => item.kind === "shape" && item.id === shape.id)}
+              />
             ))}
             {shapeDraft && <Figure shape={shapeDraft} />}
           </svg>

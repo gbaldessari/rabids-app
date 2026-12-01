@@ -24,7 +24,8 @@ export type BoardShape = {
   color: BoardColor;
   fill: BoardColor | null;
 };
-export type Board = { strokes: Stroke[]; texts: BoardText[]; images: BoardImage[]; shapes: BoardShape[] };
+export type BoardFill = { id: string; color: BoardColor; loops: Point[][] };
+export type Board = { strokes: Stroke[]; texts: BoardText[]; images: BoardImage[]; shapes: BoardShape[]; fills: BoardFill[] };
 export type BoardMeta = { id: string; title: string };
 export type BoardFile = { active: string; boards: BoardMeta[] };
 export type ItemRef = { kind: "stroke" | "shape" | "text" | "image"; id: string };
@@ -34,7 +35,7 @@ const TEXT_W = 200;
 const TEXT_H = 72;
 
 export function emptyBoard(): Board {
-  return { strokes: [], texts: [], images: [], shapes: [] };
+  return { strokes: [], texts: [], images: [], shapes: [], fills: [] };
 }
 const SHAPES: ShapeKind[] = ["rect", "ellipse", "arrow", "line"];
 
@@ -146,15 +147,31 @@ export function parseBoard(raw: string | null): Board {
     throw new Error("board");
   }
   if (board.shapes != null && !Array.isArray(board.shapes)) throw new Error("board");
+  if (board.fills != null && !Array.isArray(board.fills)) throw new Error("board");
   const strokes = new Set<string>();
   const texts = new Set<string>();
   const images = new Set<string>();
   const shapes = new Set<string>();
+  const fills = new Set<string>();
   return {
     strokes: board.strokes.map((item) => parseStroke(item, strokes)),
     texts: board.texts.map((item) => parseText(item, texts)),
     images: board.images.map((item) => parseImage(item, images)),
     shapes: (board.shapes ?? []).map((item) => parseShape(item, shapes)),
+    fills: (board.fills ?? []).map((item) => parseFill(item, fills)),
+  };
+}
+
+function parseFill(value: unknown, seen: Set<string>): BoardFill {
+  const fill = asRecord(value);
+  if (!Array.isArray(fill.loops) || fill.loops.length === 0) throw new Error("board");
+  return {
+    id: ident(fill.id, seen),
+    color: parseColor(fill.color),
+    loops: fill.loops.map((loop) => {
+      if (!Array.isArray(loop) || loop.length < 3) throw new Error("board");
+      return loop.map(parsePoint);
+    }),
   };
 }
 
@@ -212,6 +229,390 @@ export function closedStroke(points: Point[]) {
   const start = points[0];
   const end = points[points.length - 1];
   return Math.hypot(start.x - end.x, start.y - end.y) <= 24;
+}
+
+type Contour = {
+  kind: "stroke" | "shape";
+  id: string;
+  z: number;
+  points: Point[];
+  box: Box;
+  filled: boolean;
+  holds: (point: Point) => boolean;
+  path: () => string;
+};
+
+function boxOf(points: Point[]): Box {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const point of points) {
+    minX = Math.min(minX, point.x);
+    minY = Math.min(minY, point.y);
+    maxX = Math.max(maxX, point.x);
+    maxY = Math.max(maxY, point.y);
+  }
+  return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+}
+
+function boxInside(inner: Box, outer: Box) {
+  return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
+}
+
+function pointsPath(points: Point[]) {
+  let path = `M ${points[0].x} ${points[0].y}`;
+  for (let i = 1; i < points.length; i++) path += ` L ${points[i].x} ${points[i].y}`;
+  return `${path} Z`;
+}
+
+function ellipsePoints(shape: BoardShape) {
+  const framed = shapeFrame(shape);
+  const rx = framed.w / 2;
+  const ry = framed.h / 2;
+  const cx = framed.x + rx;
+  const cy = framed.y + ry;
+  const steps = 128;
+  const points: Point[] = [];
+  for (let i = 0; i < steps; i++) {
+    const angle = (i / steps) * Math.PI * 2;
+    points.push({ x: cx + Math.cos(angle) * rx, y: cy + Math.sin(angle) * ry });
+  }
+  return points;
+}
+
+function rectPoints(shape: BoardShape) {
+  const framed = shapeFrame(shape);
+  return [
+    { x: framed.x, y: framed.y },
+    { x: framed.x + framed.w, y: framed.y },
+    { x: framed.x + framed.w, y: framed.y + framed.h },
+    { x: framed.x, y: framed.y + framed.h },
+  ];
+}
+
+function contoursOf(board: Board) {
+  const contours: Contour[] = [];
+  board.strokes.forEach((stroke, index) => {
+    if (!closedStroke(stroke.points)) return;
+    const points = stroke.points;
+    contours.push({
+      kind: "stroke",
+      id: stroke.id,
+      z: index,
+      points,
+      box: boxOf(points),
+      filled: stroke.fill != null,
+      holds: (point) => insidePolygon(points, point),
+      path: () => pointsPath(points),
+    });
+  });
+  const base = board.strokes.length;
+  board.shapes.forEach((shape, index) => {
+    if (shape.kind !== "rect" && shape.kind !== "ellipse") return;
+    const framed = shapeFrame(shape);
+    if (framed.w <= 0 || framed.h <= 0) return;
+    const points = shape.kind === "ellipse" ? ellipsePoints(shape) : rectPoints(shape);
+    contours.push({
+      kind: "shape",
+      id: shape.id,
+      z: base + index,
+      points,
+      box: boxOf(points),
+      filled: shape.fill != null,
+      holds: (point) => shapeContains(shape, point),
+      path: () => pointsPath(points),
+    });
+  });
+  return contours;
+}
+
+// ponytail: an ellipse is 128 samples and a stroke is inside when every vertex is. A bulge between vertices needs a clip.
+function covers(outer: Contour, inner: Contour) {
+  return outer !== inner && boxInside(inner.box, outer.box) && inner.points.every((point) => outer.holds(point));
+}
+
+function directHoles(contours: Contour[], target: Contour) {
+  const inside = contours.filter((item) => covers(target, item) && !covers(item, target));
+  return inside.filter((item) => !inside.some((other) => covers(other, item)));
+}
+
+function leafContour(contours: Contour[], point: Point) {
+  const hit = contours.filter((item) => item.holds(point));
+  if (hit.length === 0) return null;
+  const leaves = hit.filter((item) => !hit.some((other) => covers(item, other)));
+  const pool = leaves.length > 0 ? leaves : hit;
+  let best = pool[0];
+  for (const item of pool) if (item.z >= best.z) best = item;
+  return best;
+}
+
+export function fillTarget(board: Board, point: Point) {
+  const leaf = leafContour(contoursOf(board), point);
+  return leaf ? { kind: leaf.kind, id: leaf.id } : null;
+}
+
+export function fillHoleIds(board: Board, kind: "stroke" | "shape", id: string) {
+  const contours = contoursOf(board);
+  const target = contours.find((item) => item.kind === kind && item.id === id);
+  if (!target) return [];
+  return directHoles(contours, target).map((item) => item.id);
+}
+
+export function fillRegions(board: Board) {
+  const regions = new Map<string, string>();
+  if (!board.strokes.some((item) => item.fill != null) && !board.shapes.some((item) => item.fill != null)) return regions;
+  const contours = contoursOf(board);
+  if (contours.length < 2) return regions;
+  for (const target of contours) {
+    if (!target.filled) continue;
+    const holes = directHoles(contours, target);
+    if (holes.length === 0) continue;
+    regions.set(`${target.kind}:${target.id}`, [target.path(), ...holes.map((item) => item.path())].join(" "));
+  }
+  return regions;
+}
+
+export function loopsPath(loops: Point[][]) {
+  return loops.map((loop) => pointsPath(loop)).join(" ");
+}
+
+export function insideLoops(loops: Point[][], point: Point) {
+  if (loops.length === 0 || !insidePolygon(loops[0], point)) return false;
+  for (let i = 1; i < loops.length; i++) if (insidePolygon(loops[i], point)) return false;
+  return true;
+}
+
+export function hitsFill(fill: BoardFill, point: Point, radius: number) {
+  if (insideLoops(fill.loops, point)) return true;
+  for (const loop of fill.loops) {
+    for (let i = 0; i < loop.length; i++) {
+      if (distanceToSegment(point, loop[i], loop[(i + 1) % loop.length]) <= radius) return true;
+    }
+  }
+  return false;
+}
+
+// ponytail: the face is a 1px raster of the ink. A real clip is the next step if a board gets slow to fill.
+export function fillFace(board: Board, point: Point) {
+  const inks: { points: Point[]; close: boolean }[] = [];
+  for (const stroke of board.strokes) {
+    if (stroke.points.length < 2) continue;
+    inks.push({ points: stroke.points, close: closedStroke(stroke.points) });
+  }
+  for (const shape of board.shapes) {
+    if (shape.kind === "line" || shape.kind === "arrow") {
+      inks.push({
+        points: [
+          { x: shape.x, y: shape.y },
+          { x: shape.x + shape.w, y: shape.y + shape.h },
+        ],
+        close: false,
+      });
+      continue;
+    }
+    const framed = shapeFrame(shape);
+    if (framed.w <= 0 || framed.h <= 0) continue;
+    inks.push({ points: shape.kind === "ellipse" ? ellipsePoints(shape) : rectPoints(shape), close: true });
+  }
+  if (inks.length === 0) return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const ink of inks) {
+    for (const spot of ink.points) {
+      minX = Math.min(minX, spot.x);
+      minY = Math.min(minY, spot.y);
+      maxX = Math.max(maxX, spot.x);
+      maxY = Math.max(maxY, spot.y);
+    }
+  }
+  const pad = 4;
+  if (point.x < minX - pad || point.y < minY - pad || point.x > maxX + pad || point.y > maxY + pad) return null;
+  const ox = Math.floor(minX) - pad;
+  const oy = Math.floor(minY) - pad;
+  const w = Math.ceil(maxX) - ox + pad;
+  const h = Math.ceil(maxY) - oy + pad;
+  if (w < 3 || h < 3 || w * h > (PAGE_W + 16) * (PAGE_H + 16)) return null;
+  const wall = new Uint8Array(w * h);
+  const paint = new Uint8Array(w * h);
+  const mark = (x: number, y: number) => {
+    if (x >= 0 && y >= 0 && x < w && y < h) wall[y * w + x] = 1;
+  };
+  const drawSeg = (a: Point, b: Point) => {
+    let x = Math.round(a.x - ox);
+    let y = Math.round(a.y - oy);
+    const x1 = Math.round(b.x - ox);
+    const y1 = Math.round(b.y - oy);
+    const dx = Math.abs(x1 - x);
+    const dy = Math.abs(y1 - y);
+    const sx = x < x1 ? 1 : -1;
+    const sy = y < y1 ? 1 : -1;
+    let err = dx - dy;
+    while (true) {
+      mark(x, y);
+      if (x === x1 && y === y1) break;
+      const e2 = 2 * err;
+      const stepX = e2 > -dy;
+      const stepY = e2 < dx;
+      if (stepX) {
+        err -= dy;
+        x += sx;
+      }
+      if (stepY) {
+        if (stepX) mark(x, y);
+        err += dx;
+        y += sy;
+      }
+    }
+  };
+  for (const ink of inks) {
+    for (let i = 0; i < ink.points.length - 1; i++) drawSeg(ink.points[i], ink.points[i + 1]);
+    if (ink.close) drawSeg(ink.points[ink.points.length - 1], ink.points[0]);
+  }
+  const index = (x: number, y: number) => y * w + x;
+  let sx = Math.round(point.x - ox);
+  let sy = Math.round(point.y - oy);
+  if (sx < 0 || sy < 0 || sx >= w || sy >= h) return null;
+  if (wall[index(sx, sy)]) {
+    let found = false;
+    for (let radius = 1; radius <= 8 && !found; radius++) {
+      for (let y = sy - radius; y <= sy + radius && !found; y++) {
+        for (let x = sx - radius; x <= sx + radius; x++) {
+          if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1 || wall[index(x, y)]) continue;
+          sx = x;
+          sy = y;
+          found = true;
+          break;
+        }
+      }
+    }
+    if (!found) return null;
+  }
+  const stack = [index(sx, sy)];
+  paint[stack[0]] = 1;
+  let leaked = false;
+  while (stack.length > 0) {
+    const cursor = stack.pop()!;
+    const x = cursor % w;
+    const y = (cursor - x) / w;
+    if (x === 0 || y === 0 || x === w - 1 || y === h - 1) leaked = true;
+    const neighbors = [cursor - 1, cursor + 1, cursor - w, cursor + w];
+    if (x === 0) neighbors[0] = -1;
+    if (x === w - 1) neighbors[1] = -1;
+    if (y === 0) neighbors[2] = -1;
+    if (y === h - 1) neighbors[3] = -1;
+    for (const next of neighbors) {
+      if (next < 0 || next >= wall.length || wall[next] || paint[next]) continue;
+      paint[next] = 1;
+      stack.push(next);
+    }
+  }
+  if (leaked) return null;
+  const filled = paint.slice();
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const cursor = y * w + x;
+      if (!wall[cursor] || filled[cursor]) continue;
+      const near =
+        filled[cursor - 1] ||
+        filled[cursor + 1] ||
+        filled[cursor - w] ||
+        filled[cursor + w] ||
+        filled[cursor - w - 1] ||
+        filled[cursor - w + 1] ||
+        filled[cursor + w - 1] ||
+        filled[cursor + w + 1];
+      if (near) paint[cursor] = 1;
+    }
+  }
+  const loops = boundaryLoops(paint, w, h, ox, oy);
+  if (loops.length === 0) return null;
+  loops.sort((a, b) => polygonArea(b) - polygonArea(a));
+  const outer = loops[0];
+  const holes = loops.slice(1).filter((loop) => insidePolygon(outer, loop[0]));
+  return [outer, ...holes].map((loop) => simplifyLoop(loop, 0.35));
+}
+
+function polygonArea(points: Point[]) {
+  let sum = 0;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    sum += points[j].x * points[i].y - points[i].x * points[j].y;
+  }
+  return Math.abs(sum) / 2;
+}
+
+function simplifyLoop(points: Point[], epsilon: number) {
+  if (points.length < 4) return points;
+  const open = simplifyOpen(points.concat([points[0]]), epsilon);
+  if (open.length > 1 && open[0].x === open[open.length - 1].x && open[0].y === open[open.length - 1].y) open.pop();
+  return open.length >= 3 ? open : points;
+}
+
+function simplifyOpen(points: Point[], epsilon: number): Point[] {
+  let max = 0;
+  let index = 0;
+  const start = points[0];
+  const end = points[points.length - 1];
+  for (let i = 1; i < points.length - 1; i++) {
+    const distance = distanceToSegment(points[i], start, end);
+    if (distance > max) {
+      max = distance;
+      index = i;
+    }
+  }
+  if (max <= epsilon) return [start, end];
+  const left = simplifyOpen(points.slice(0, index + 1), epsilon);
+  const right = simplifyOpen(points.slice(index), epsilon);
+  return left.slice(0, -1).concat(right);
+}
+
+function boundaryLoops(paint: Uint8Array, w: number, h: number, ox: number, oy: number) {
+  const next = new Map<string, string>();
+  const add = (x1: number, y1: number, x2: number, y2: number) => {
+    next.set(`${x1},${y1}`, `${x2},${y2}`);
+  };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!paint[y * w + x]) continue;
+      if (x === 0 || !paint[y * w + x - 1]) add(x, y + 1, x, y);
+      if (x === w - 1 || !paint[y * w + x + 1]) add(x + 1, y, x + 1, y + 1);
+      if (y === 0 || !paint[(y - 1) * w + x]) add(x, y, x + 1, y);
+      if (y === h - 1 || !paint[(y + 1) * w + x]) add(x + 1, y + 1, x, y + 1);
+    }
+  }
+  const loops: Point[][] = [];
+  for (const start of next.keys()) {
+    if (!next.has(start)) continue;
+    const loop: Point[] = [];
+    let cursor = start;
+    let guard = next.size + 1;
+    while (next.has(cursor) && guard-- > 0) {
+      const [x, y] = cursor.split(",").map(Number);
+      loop.push({ x: ox + x, y: oy + y });
+      const following = next.get(cursor)!;
+      next.delete(cursor);
+      cursor = following;
+      if (cursor === start) break;
+    }
+    if (loop.length >= 3) loops.push(loop);
+  }
+  return loops;
+}
+
+export function paintAt(board: Board, point: Point, color: BoardColor, id: string) {
+  const fills = board.fills ?? [];
+  const hit = [...fills].reverse().find((item) => insideLoops(item.loops, point));
+  if (hit) {
+    return {
+      ...board,
+      fills: hit.color === color ? fills.filter((item) => item.id !== hit.id) : fills.map((item) => (item.id === hit.id ? { ...item, color } : item)),
+    };
+  }
+  const loops = fillFace(board, point);
+  if (!loops) return board;
+  return { ...board, fills: [...fills, { id, color, loops }] };
 }
 
 function distanceToSegment(point: Point, start: Point, end: Point) {
@@ -365,6 +766,7 @@ export function translate(board: Board, items: ItemRef[], dx: number, dy: number
     texts: board.texts.map((item) => (has("text", item.id) ? { ...item, x: round(item.x + dx), y: round(item.y + dy) } : item)),
     images: board.images.map((item) => (has("image", item.id) ? { ...item, x: round(item.x + dx), y: round(item.y + dy) } : item)),
     shapes: board.shapes.map((item) => (has("shape", item.id) ? { ...item, x: round(item.x + dx), y: round(item.y + dy) } : item)),
+    fills: board.fills ?? [],
   };
 }
 
@@ -375,6 +777,7 @@ export function withoutItems(board: Board, items: ItemRef[]): Board {
     texts: board.texts.filter((item) => !has("text", item.id)),
     images: board.images.filter((item) => !has("image", item.id)),
     shapes: board.shapes.filter((item) => !has("shape", item.id)),
+    fills: board.fills ?? [],
   };
 }
 
