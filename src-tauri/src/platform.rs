@@ -1,8 +1,15 @@
-use std::{env, path::PathBuf};
+use std::{
+    env,
+    path::{Path, PathBuf},
+};
 
 use windows::{
     core::HSTRING,
-    Win32::System::Registry::{RegDeleteKeyW, HKEY_CURRENT_USER},
+    Win32::System::Registry::{
+        RegCloseKey, RegDeleteKeyW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW,
+        RegSetValueExW, HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ,
+        REG_SAM_FLAGS, REG_VALUE_TYPE,
+    },
 };
 
 const HOST_KEYS: [&str; 3] = [
@@ -22,5 +29,189 @@ pub fn remove_browser_host() {
     let dir = PathBuf::from(local).join("com.rabids.app");
     for name in ["bridge.json", "chrome-host.json", "firefox-host.json"] {
         let _ = std::fs::remove_file(dir.join(name));
+    }
+}
+
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+const RUN_VALUE: &str = "R.A.B.I.D.S";
+
+struct RunKey(HKEY);
+
+impl Drop for RunKey {
+    fn drop(&mut self) {
+        if !self.0.is_invalid() {
+            unsafe {
+                let _ = RegCloseKey(self.0);
+            }
+        }
+    }
+}
+
+fn startup_failed() -> String {
+    crate::i18n::tr(
+        "No se pudo cambiar el arranque.",
+        "Could not change startup.",
+    )
+}
+
+/// Quoted command line for the Run key. Strips the `\\?\` prefix Explorer and CreateProcess reject.
+fn startup_command(path: &Path) -> String {
+    let text = path.to_string_lossy().replace('/', "\\");
+    let bare = if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else {
+        text.trim_start_matches(r"\\?\").to_string()
+    };
+    format!("\"{}\"", bare.replace('"', ""))
+}
+
+fn open_run(access: REG_SAM_FLAGS) -> Result<HKEY, String> {
+    let mut key = HKEY::default();
+    let status = unsafe {
+        RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            &HSTRING::from(RUN_KEY),
+            Some(0),
+            access,
+            &mut key,
+        )
+    };
+    if status.0 != 0 {
+        return Err(startup_failed());
+    }
+    Ok(key)
+}
+
+fn read_sz(key: HKEY, name: &str) -> Option<String> {
+    let mut kind = REG_VALUE_TYPE::default();
+    let mut size = 0u32;
+    let status = unsafe {
+        RegQueryValueExW(
+            key,
+            &HSTRING::from(name),
+            None,
+            Some(&mut kind),
+            None,
+            Some(&mut size),
+        )
+    };
+    if status.0 != 0 || kind != REG_SZ || size < 2 {
+        return None;
+    }
+    let mut buf = vec![0u8; size as usize];
+    let status = unsafe {
+        RegQueryValueExW(
+            key,
+            &HSTRING::from(name),
+            None,
+            Some(&mut kind),
+            Some(buf.as_mut_ptr()),
+            Some(&mut size),
+        )
+    };
+    if status.0 != 0 || size < 2 {
+        return None;
+    }
+    let wide: Vec<u16> = buf[..size as usize]
+        .chunks_exact(2)
+        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+        .collect();
+    let end = wide.iter().position(|&unit| unit == 0).unwrap_or(wide.len());
+    Some(String::from_utf16_lossy(&wide[..end]))
+}
+
+fn write_sz(key: HKEY, name: &str, text: &str) -> Result<(), String> {
+    let mut wide: Vec<u16> = text.encode_utf16().collect();
+    wide.push(0);
+    let bytes: Vec<u8> = wide.iter().flat_map(|unit| unit.to_le_bytes()).collect();
+    let status = unsafe {
+        RegSetValueExW(key, &HSTRING::from(name), None, REG_SZ, Some(&bytes))
+    };
+    if status.0 != 0 {
+        return Err(startup_failed());
+    }
+    Ok(())
+}
+
+fn delete_sz(key: HKEY, name: &str) -> Result<(), String> {
+    let status = unsafe { RegDeleteValueW(key, &HSTRING::from(name)) };
+    // 2 is ERROR_FILE_NOT_FOUND: already off.
+    if status.0 == 0 || status.0 == 2 {
+        Ok(())
+    } else {
+        Err(startup_failed())
+    }
+}
+
+fn run_listed(name: &str) -> bool {
+    let Ok(key) = open_run(KEY_QUERY_VALUE) else {
+        return false;
+    };
+    let _guard = RunKey(key);
+    read_sz(key, name).is_some_and(|text| !text.trim().is_empty())
+}
+
+fn set_run_listed(name: &str, command: Option<&str>) -> Result<(), String> {
+    let key = open_run(KEY_SET_VALUE)?;
+    let _guard = RunKey(key);
+    match command {
+        Some(text) => write_sz(key, name, text),
+        None => delete_sz(key, name),
+    }
+}
+
+/// This user's logon. `HKCU\...\Run`, so it does not need an administrator.
+#[tauri::command]
+pub(crate) fn startup_enabled() -> bool {
+    run_listed(RUN_VALUE)
+}
+
+#[tauri::command]
+pub(crate) fn set_startup_enabled(enabled: bool) -> Result<(), String> {
+    if !enabled {
+        return set_run_listed(RUN_VALUE, None);
+    }
+    let exe = env::current_exe().map_err(|_| startup_failed())?;
+    set_run_listed(RUN_VALUE, Some(&startup_command(&exe)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn startup_command_quotes_the_exe() {
+        assert_eq!(
+            startup_command(Path::new(r"C:\Program Files\R.A.B.I.D.S\rabids.exe")),
+            r#""C:\Program Files\R.A.B.I.D.S\rabids.exe""#
+        );
+        assert_eq!(
+            startup_command(Path::new(r"\\?\C:\rabids.exe")),
+            r#""C:\rabids.exe""#
+        );
+        assert_eq!(
+            startup_command(Path::new(r"\\?\UNC\server\share\rabids.exe")),
+            r#""\\server\share\rabids.exe""#
+        );
+    }
+
+    #[test]
+    fn run_value_turns_on_and_off() {
+        let name = "R.A.B.I.D.S.test";
+        let _clean = Clean(name);
+        set_run_listed(name, None).unwrap();
+        assert!(!run_listed(name));
+        set_run_listed(name, Some(r#""C:\rabids.exe""#)).unwrap();
+        assert!(run_listed(name));
+        set_run_listed(name, None).unwrap();
+        assert!(!run_listed(name));
+    }
+
+    struct Clean(&'static str);
+
+    impl Drop for Clean {
+        fn drop(&mut self) {
+            let _ = set_run_listed(self.0, None);
+        }
     }
 }

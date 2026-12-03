@@ -1,7 +1,7 @@
 import { RefObject, useEffect, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { inApp } from "../command";
-import { dropHits, firstAccepted } from "../dropHit";
+import { acceptedPaths, dropHits, firstAccepted } from "../dropHit";
 
 function rootZoom() {
   const root = document.getElementById("root");
@@ -25,6 +25,12 @@ export function useFileDrop(
   reject.current = onReject;
   kinds.current = exts;
 
+  function deliver(paths: readonly string[]) {
+    const accepted = acceptedPaths(paths, kinds.current);
+    if (accepted.length === 0) reject.current();
+    else accepted.forEach((path) => file.current(path));
+  }
+
   useEffect(() => {
     const el = zone.current;
     if (!el || !enabled) return;
@@ -41,13 +47,11 @@ export function useFileDrop(
     const drop = (event: DragEvent) => {
       event.preventDefault();
       setHot(false);
-      const dropped = event.dataTransfer?.files?.[0] as (File & { path?: string }) | undefined;
-      if (!dropped) return;
+      const dropped = [...(event.dataTransfer?.files ?? [])] as (File & { path?: string })[];
+      if (dropped.length === 0) return;
       // The webview drop has no path; the Tauri event carries the real one.
-      if (inApp() && !dropped.path) return;
-      const path = firstAccepted([dropped.path || dropped.name], kinds.current);
-      if (path) file.current(path);
-      else reject.current();
+      if (inApp() && dropped.every((item) => !item.path)) return;
+      deliver(dropped.map((item) => item.path || item.name));
     };
     el.addEventListener("dragenter", over);
     el.addEventListener("dragover", over);
@@ -91,9 +95,7 @@ export function useFileDrop(
         armed.current = false;
         setHot(false);
         if (!inside) return;
-        const path = firstAccepted(payload.paths, kinds.current);
-        if (path) file.current(path);
-        else reject.current();
+        deliver(payload.paths);
       })
       .then(
         (fn) => {

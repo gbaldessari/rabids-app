@@ -2,14 +2,10 @@ import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ArrowLeft,
-  ArrowRightLeft,
   AudioLines,
   Download,
-  FileAudio,
   LucideProvider,
-  Magnet,
   PenLine,
-  Scissors,
   Settings as SettingsIcon,
   StickyNote,
   WandSparkles,
@@ -20,17 +16,13 @@ import "./commons/styles/shell.css";
 import "./commons/styles/shared.css";
 import { AudioPage } from "./pages/audio/AudioPage";
 import { BoardPage } from "./pages/board/BoardPage";
-import { ConvertPage } from "./pages/convert/ConvertPage";
-import { CutPage } from "./pages/cut/CutPage";
 import { DownloadPage } from "./pages/download/DownloadPage";
-import { ExtractPage } from "./pages/extract/ExtractPage";
 import { NotesPage } from "./pages/notes/NotesPage";
 import { PasswordsPage } from "./pages/passwords/PasswordsPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
-import { TorrentsPage } from "./pages/torrents/TorrentsPage";
 import "./commons/styles/tail.css";
 
-type Tool = "passwords" | "audio" | "download" | "torrents" | "cut" | "extract" | "convert" | "notes" | "board" | "settings";
+type Tool = "passwords" | "audio" | "download" | "notes" | "board" | "settings";
 const TOOL_KEY = "rabids-tool";
 
 function savedTool(): Tool | null {
@@ -39,10 +31,6 @@ function savedTool(): Tool | null {
     value === "passwords" ||
     value === "audio" ||
     value === "download" ||
-    value === "torrents" ||
-    value === "cut" ||
-    value === "extract" ||
-    value === "convert" ||
     value === "notes" ||
     value === "board" ||
     value === "settings"
@@ -149,38 +137,6 @@ function Shell() {
             <span>{t("downloadTool")}</span>
           </button>
           <button
-            className={tool === "torrents" && tune ? "nav glitch-hit" : "nav"}
-            aria-current={tool === "torrents"}
-            onClick={() => open("torrents")}
-          >
-            <Magnet />
-            <span>{t("torrentTool")}</span>
-          </button>
-          <button
-            className={tool === "cut" && tune ? "nav glitch-hit" : "nav"}
-            aria-current={tool === "cut"}
-            onClick={() => open("cut")}
-          >
-            <Scissors />
-            <span>{t("cutTool")}</span>
-          </button>
-          <button
-            className={tool === "extract" && tune ? "nav glitch-hit" : "nav"}
-            aria-current={tool === "extract"}
-            onClick={() => open("extract")}
-          >
-            <FileAudio />
-            <span>{t("extractTool")}</span>
-          </button>
-          <button
-            className={tool === "convert" && tune ? "nav glitch-hit" : "nav"}
-            aria-current={tool === "convert"}
-            onClick={() => open("convert")}
-          >
-            <ArrowRightLeft />
-            <span>{t("convertTool")}</span>
-          </button>
-          <button
             className={tool === "audio" && tune ? "nav glitch-hit" : "nav"}
             aria-current={tool === "audio"}
             onClick={() => open("audio")}
@@ -238,21 +194,6 @@ function Shell() {
               <h2>{t("audioTool")}</h2>
               <AudioPage />
             </div>
-          ) : tool === "cut" ? (
-            <div className="pane">
-              <h2>{t("cutTool")}</h2>
-              <CutPage />
-            </div>
-          ) : tool === "extract" ? (
-            <div className="pane">
-              <h2>{t("extractTool")}</h2>
-              <ExtractPage />
-            </div>
-          ) : tool === "convert" ? (
-            <div className="pane">
-              <h2>{t("convertTool")}</h2>
-              <ConvertPage />
-            </div>
           ) : tool === "notes" ? (
             <div className="pane">
               <h2>{t("notesTool")}</h2>
@@ -272,12 +213,6 @@ function Shell() {
             <h2>{t("downloadTool")}</h2>
             <DownloadPage />
           </div>
-          {tool === "torrents" && (
-            <div className="pane">
-              <h2>{t("torrentTool")}</h2>
-              <TorrentsPage />
-            </div>
-          )}
         </div>
       </main>
     </div>

@@ -423,31 +423,50 @@ input[type="range"] {
   width: 40px;
   height: 22px;
   margin: 0;
+  border: 1px solid var(--border);
   border-radius: 99px;
-  background: var(--border-strong);
+  background: var(--field);
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
 }
 
 .switch input::after {
   content: "";
   position: absolute;
-  top: 3px;
-  left: 3px;
+  top: 2px;
+  left: 2px;
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-  transition: transform 0.2s var(--ease);
+  background: var(--muted);
+  transition:
+    transform 0.2s var(--ease),
+    background-color 0.2s;
 }
 
 .switch input:checked {
+  border-color: var(--accent);
   background: var(--accent);
 }
 
 .switch input:checked::after {
+  background: var(--ink);
   transform: translateX(18px);
+}
+
+.switch:has(input:disabled) {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.switch input:disabled {
+  cursor: default;
+}
+
+.switch span {
+  min-width: 0;
 }
 
 /* Notices and toast */
@@ -838,16 +857,6 @@ main {
 
 .pane[hidden] {
   display: none;
-}
-
-.vault[data-tool="cut"] .pane {
-  flex: 1;
-  min-height: 0;
-}
-
-.vault[data-tool="cut"] .panel:has(.terminal) {
-  flex: 1;
-  min-height: 0;
 }
 
 .stage {

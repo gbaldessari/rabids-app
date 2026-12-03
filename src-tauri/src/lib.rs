@@ -1,9 +1,7 @@
-mod cut;
 mod download;
 mod i18n;
 mod password;
 mod platform;
-mod torrent;
 mod transcribe;
 
 use std::{
@@ -166,62 +164,49 @@ fn explorer_path(path: &Path) -> String {
     }
 }
 
+/// Opens the window and shows it if the UI never does.
+fn start_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    platform::remove_browser_host();
+    let window = app
+        .get_webview_window("main")
+        .ok_or("main window missing")?;
+    window.set_icon(tauri::image::Image::from_bytes(include_bytes!(
+        "../icons/128x128.png"
+    ))?)?;
+    if let Some(monitor) = window.current_monitor()? {
+        let (area, size) = (monitor.work_area().size, window.outer_size()?);
+        if size.width > area.width || size.height > area.height {
+            window.maximize()?;
+        }
+    }
+    // The UI shows the window once its theme is applied; this covers a UI that fails to load.
+    thread::spawn(move || {
+        thread::sleep(Duration::from_secs(3));
+        let _ = window.show();
+    });
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .setup(|app| {
-            platform::remove_browser_host();
-            let handle = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                let _ = torrent::session(&handle).await;
-            });
-
-            let window = app
-                .get_webview_window("main")
-                .ok_or("main window missing")?;
-            window.set_icon(tauri::image::Image::from_bytes(include_bytes!(
-                "../icons/128x128.png"
-            ))?)?;
-            if let Some(monitor) = window.current_monitor()? {
-                let (area, size) = (monitor.work_area().size, window.outer_size()?);
-                if size.width > area.width || size.height > area.height {
-                    window.maximize()?;
-                }
-            }
-            // The UI shows the window once its theme is applied; this covers a UI that fails to load.
-            thread::spawn(move || {
-                thread::sleep(Duration::from_secs(3));
-                let _ = window.show();
-            });
-            Ok(())
-        })
+        .setup(start_app)
         .invoke_handler(tauri::generate_handler![
             password::password_strength,
             password::generate_password,
             password::copy_to_clipboard,
             transcribe::pick_audio,
             transcribe::transcribe_audio,
-            cut::clip::pick_media,
-            cut::clip::media_duration,
-            cut::clip::cut_media,
-            cut::extract::pick_video,
-            cut::extract::extract_audio,
-            cut::convert::pick_convert,
-            cut::convert::convert_media,
             download::pick_download_dir,
-            torrent::pick_torrent,
-            torrent::torrent_list,
-            torrent::torrent_add,
-            torrent::torrent_pause,
-            torrent::torrent_resume,
-            torrent::torrent_remove,
             download::default_download_dir,
             download::download_media,
             download::cancel_download,
             show_in_folder,
             pick_board_image,
             read_board_image,
+            platform::startup_enabled,
+            platform::set_startup_enabled,
             set_language
         ])
         .build(tauri::generate_context!())

@@ -11,13 +11,9 @@ Local tools for Windows. No account and no server of its own.
 
 ## Features
 
-| Downloads | Torrents | Transcript |
+| Downloads | Transcript | Generator |
 | --- | --- | --- |
-| A video or its audio, through yt-dlp, into a folder you choose. | A magnet link or a `.torrent` file. Pause, resume, or remove it. | Speech in a local audio file, on this computer, with faster-whisper on the GPU. |
-
-| Cut | Extract and convert | Generator |
-| --- | --- | --- |
-| A clip from a video or an audio file. | The audio track of a video, or another format for video, audio, and images. ffmpeg does the work. | A random password from the operating system, with the length and characters you choose, and a strength estimate. |
+| A video or its audio, through yt-dlp, into a folder you choose. | Speech in a local audio file, on this computer, with faster-whisper on the GPU. | A random password from the operating system, with the length and characters you choose, and a strength estimate. |
 
 Notes stay on this computer, arranged as cards. The board keeps a pen, an eraser, a fill, shapes, plain text, and images. Zoom follows the cursor. Undo, redo, select, copy, cut, and paste work on the board.
 
@@ -26,19 +22,21 @@ The language follows Windows and can be changed in Settings.
 
 ## How it is built
 
-The window is WebView2. The React and TypeScript interface asks for work through Tauri commands. Rust generates passwords, downloads, runs torrents, and calls ffmpeg and Python.
+The window is WebView2. The React and TypeScript interface asks for work through Tauri commands. Rust generates passwords, downloads, and calls ffmpeg and Python.
+
+`main` calls `run`. `start_app` in `src-tauri/src/lib.rs` opens the window and shows it if the interface never does.
 
 | Folder | What is there |
 | --- | --- |
 | `src/pages/` | One screen per tool. |
 | `src/services/` | Notes, the board, and the calls into Rust. |
 | `src/commons/` | Shell styles, language, theme, and shared controls. |
-| `src-tauri/src/` | Password, download, transcription, torrents, and ffmpeg. Each one is its own module. |
+| `src-tauri/src/` | Password, download, and transcription. Each one is its own module. |
 | `src-tauri/transcribe.py` | faster-whisper, model `large-v3`, on the GPU. |
 
-Notes, the board, the theme, and the language stay in the app storage on this computer. A board image is a separate blob; the drawing only keeps its id. Downloads and torrent files go to the folder you pick. The torrent session is kept in the app data folder so it can resume.
+Notes, the board, the theme, and the language stay in the app storage on this computer. A board image is a separate blob; the drawing only keeps its id. Downloads go to the folder you pick.
 
-Downloads and torrents use the network. Transcription, notes, the board, and generated passwords stay on this computer.
+Downloads use the network. Transcription, notes, the board, and generated passwords stay on this computer.
 
 ## Clipboard
 
@@ -46,7 +44,7 @@ A copied password stays out of Windows history and cloud sync. It is cleared aft
 
 ## Preparation
 
-The generator, notes, and the board run with the app alone. Downloads, torrents, cut, extract, convert, and transcription call programs that have to be installed first and reachable from a new terminal. After each install, open a new terminal so `PATH` picks them up.
+The generator, notes, and the board run with the app alone. Downloads and transcription call programs that have to be installed first and reachable from a new terminal. After each install, open a new terminal so `PATH` picks them up.
 
 ### 1. Bun, Rust, and WebView2
 
@@ -64,7 +62,7 @@ bun install
 
 ### 2. ffmpeg
 
-Cut, extract, convert, and merging a downloaded video with its audio all run `ffmpeg`. The app accepts it when `ffmpeg -version` succeeds.
+Merging a downloaded video with its audio runs `ffmpeg`. The app accepts it when `ffmpeg -version` succeeds.
 
 ```powershell
 winget install Gyan.FFmpeg.Essentials
@@ -112,6 +110,26 @@ cargo test
 ```powershell
 bunx tauri icon app-icon.png
 ```
+
+## References
+
+External projects this app calls or links.
+
+| Project | Where |
+| --- | --- |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Downloads. |
+| [FFmpeg](https://github.com/FFmpeg/FFmpeg) | Merging a downloaded video with its audio. |
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) | Transcription, model `large-v3`, on the GPU. |
+| [PyAV](https://github.com/PyAV-Org/PyAV) | Opens the audio file for faster-whisper. Stays at 17.0.1. |
+| [Tauri](https://github.com/tauri-apps/tauri) | Window, commands, dialogs, and the installer. |
+| [React](https://github.com/facebook/react) | Interface. |
+| [Vite](https://github.com/vitejs/vite) | Dev server and the frontend build. |
+| [Bun](https://github.com/oven-sh/bun) | Package install and the scripts. |
+| [Lucide](https://github.com/lucide-icons/lucide) | Icons. |
+| [zxcvbn](https://github.com/shssoichiro/zxcvbn-rs) | Password strength. Port of [Dropbox zxcvbn](https://github.com/dropbox/zxcvbn). |
+| [arboard](https://github.com/1Password/arboard) | Clipboard. |
+| [Share Tech Mono](https://github.com/google/fonts/tree/main/ofl/sharetechmono) | Interface font. Carrois Type Design, SIL OFL. |
+| [Rajdhani](https://github.com/itfoundry/rajdhani) | Interface font. Indian Type Foundry, SIL OFL. |
 
 ## License
 

@@ -1,7 +1,10 @@
-import { useState } from "react";
-import { Languages, Monitor, Moon, Palette, Sun } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Languages, Monitor, Moon, Palette, Power, Sun } from "lucide-react";
+import { commandError, Notice } from "../../commons/command";
+import { Message } from "../../commons/components/Message";
 import { useI18n } from "../../commons/i18n";
 import { applyTheme, savedTheme, ThemePref } from "../../commons/theme";
+import { setStartupEnabled, startupEnabled } from "../../services/settings/settings.service";
 import "./settings.css";
 
 const THEME_OPTIONS = [
@@ -17,7 +20,60 @@ export function SettingsPage() {
     <div className="settings">
       <h2>{t("settings")}</h2>
       <Appearance />
+      <Startup />
     </div>
+  );
+}
+
+function Startup() {
+  const { t } = useI18n();
+  const [on, setOn] = useState<boolean | null>(null);
+  const [notice, setNotice] = useState<Notice>(null);
+
+  useEffect(() => {
+    let dead = false;
+    startupEnabled()
+      .then((value) => {
+        if (!dead) setOn((current) => (current === null ? value : current));
+      })
+      .catch((err) => {
+        if (dead) return;
+        setOn((current) => (current === null ? false : current));
+        setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+      });
+    return () => {
+      dead = true;
+    };
+  }, [t]);
+
+  const toggle = (enabled: boolean) => {
+    if (on === null) return;
+    const previous = on;
+    setOn(enabled);
+    setNotice(null);
+    setStartupEnabled(enabled).catch((err) => {
+      setOn(previous);
+      setNotice({ text: commandError(err, t("desktopOnly")), error: true });
+    });
+  };
+
+  return (
+    <section className="panel">
+      <h3>
+        <Power />
+        {t("startup")}
+      </h3>
+      <label className="switch">
+        <input
+          type="checkbox"
+          checked={on === true}
+          disabled={on === null}
+          onChange={(event) => toggle(event.target.checked)}
+        />
+        <span>{t("startWithWindows")}</span>
+      </label>
+      <Message notice={notice} />
+    </section>
   );
 }
 

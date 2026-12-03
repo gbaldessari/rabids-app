@@ -10,14 +10,16 @@ export function dropHits(rect: DropBox, position: { x: number; y: number }, devi
   return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
 }
 
-export function firstAccepted(paths: readonly string[], exts: readonly string[]) {
+export function acceptedPaths(paths: readonly string[], exts: readonly string[]) {
   const allow = new Set(exts.map((ext) => ext.toLowerCase()));
-  return (
-    paths.find((path) => {
-      const base = path.split(/[/\\]/).pop() ?? path;
-      const dot = base.lastIndexOf(".");
-      const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
-      return allow.has(ext);
-    }) ?? null
-  );
+  return paths.filter((path) => {
+    const base = path.split(/[/\\]/).pop() ?? path;
+    const dot = base.lastIndexOf(".");
+    const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
+    return allow.has(ext);
+  });
+}
+
+export function firstAccepted(paths: readonly string[], exts: readonly string[]) {
+  return acceptedPaths(paths, exts)[0] ?? null;
 }
