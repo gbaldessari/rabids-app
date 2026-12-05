@@ -1,6 +1,8 @@
 use std::{
     env,
+    net::{SocketAddr, TcpStream},
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 use windows::{
@@ -160,6 +162,76 @@ fn set_run_listed(name: &str, command: Option<&str>) -> Result<(), String> {
     }
 }
 
+/// `tauri dev` loads `devUrl`. Logon does not start Vite, so the window is a refused localhost and this console exe opens an empty terminal.
+fn dev_build() -> bool {
+    cfg!(dev)
+}
+
+fn dev_port() -> Option<u16> {
+    let rest = include_str!("../tauri.conf.json").split("\"devUrl\"").nth(1)?;
+    let host = rest.split("://").nth(1)?;
+    let digits: String = host
+        .split(':')
+        .nth(1)?
+        .chars()
+        .take_while(|c| c.is_ascii_digit())
+        .collect();
+    digits.parse().ok()
+}
+
+fn dev_server_up() -> bool {
+    let Some(port) = dev_port() else {
+        return false;
+    };
+    TcpStream::connect_timeout(
+        &SocketAddr::from(([127, 0, 0, 1], port)),
+        Duration::from_millis(400),
+    )
+    .is_ok()
+}
+
+/// Drops the Run entry when it points at this development exe.
+pub fn drop_dev_startup() {
+    if !dev_build() {
+        return;
+    }
+    let Ok(exe) = env::current_exe() else {
+        return;
+    };
+    let Ok(key) = open_run(KEY_QUERY_VALUE | KEY_SET_VALUE) else {
+        return;
+    };
+    let _guard = RunKey(key);
+    let Some(listed) = read_sz(key, RUN_VALUE) else {
+        return;
+    };
+    if listed.trim().eq_ignore_ascii_case(&startup_command(&exe)) {
+        let _ = delete_sz(key, RUN_VALUE);
+    }
+}
+
+/// Development copy started without Vite. Close the empty console and tell the user.
+pub fn leave_unserved_dev() -> bool {
+    if !dev_build() || dev_server_up() {
+        return false;
+    }
+    drop_dev_startup();
+    unsafe {
+        let _ = windows::Win32::System::Console::FreeConsole();
+        let _ = windows::Win32::UI::WindowsAndMessaging::MessageBoxW(
+            None,
+            &HSTRING::from(crate::i18n::tr(
+                "Esta copia es de desarrollo y necesita el servidor local. No se abre al iniciar Windows.",
+                "This is a development copy and needs the local server. It does not open when Windows starts.",
+            )),
+            &HSTRING::from("R.A.B.I.D.S"),
+            windows::Win32::UI::WindowsAndMessaging::MB_OK
+                | windows::Win32::UI::WindowsAndMessaging::MB_ICONINFORMATION,
+        );
+    }
+    true
+}
+
 /// This user's logon. `HKCU\...\Run`, so it does not need an administrator.
 #[tauri::command]
 pub(crate) fn startup_enabled() -> bool {
@@ -171,6 +243,12 @@ pub(crate) fn set_startup_enabled(enabled: bool) -> Result<(), String> {
     if !enabled {
         return set_run_listed(RUN_VALUE, None);
     }
+    if dev_build() {
+        return Err(crate::i18n::tr(
+            "El arranque con Windows solo funciona en la aplicación instalada.",
+            "Starting with Windows only works in the installed app.",
+        ));
+    }
     let exe = env::current_exe().map_err(|_| startup_failed())?;
     set_run_listed(RUN_VALUE, Some(&startup_command(&exe)))
 }
@@ -178,6 +256,11 @@ pub(crate) fn set_startup_enabled(enabled: bool) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dev_url_port_is_the_one_in_the_config() {
+        assert_eq!(dev_port(), Some(1430));
+    }
 
     #[test]
     fn startup_command_quotes_the_exe() {
