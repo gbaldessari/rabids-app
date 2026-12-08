@@ -118,6 +118,13 @@ html,
 body,
 #root {
   height: 100%;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+}
+
 html {
   cursor: var(--cur-default);
 }
@@ -667,9 +674,67 @@ input[type="range"] {
 
 .vault {
   display: grid;
+  flex: 1;
   grid-template-columns: 272px 1fr;
-  height: 100%;
+  min-height: 0;
   animation: tune-power 0.45s var(--ease);
+}
+
+/* Window title bar. The boot screen sits below it, so the window can close while it loads. */
+.titlebar {
+  position: relative;
+  z-index: 26;
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  height: 32px;
+  border-bottom: 1px solid var(--border);
+  background: var(--sidebar);
+  user-select: none;
+}
+
+.titlebar-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  color: var(--muted);
+  font-family: Rajdhani, "Segoe UI", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.titlebar-name .logo {
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+}
+
+.titlebar-btn {
+  width: 46px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.titlebar-btn:hover:not(:disabled) {
+  border: none;
+  background: var(--field-hover);
+  color: var(--text);
+}
+
+.titlebar-btn:active:not(:disabled) {
+  transform: none;
+  background: var(--border);
+}
+
+.titlebar-btn.close:hover:not(:disabled) {
+  background: var(--danger);
+  color: #fff;
 }
 
 .sidebar {

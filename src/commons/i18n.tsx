@@ -109,6 +109,10 @@ const es = {
   cursorSize: "Tamaño del puntero",
   cursorWindows: "Windows ({size} px)",
   cursorFollowWindows: "Usar el tamaño de Windows",
+  minimize: "Minimizar",
+  maximize: "Maximizar",
+  restore: "Restaurar",
+  close: "Cerrar",
 } as const;
 
 const en: { [K in keyof typeof es]: string } = {
@@ -216,6 +220,10 @@ const en: { [K in keyof typeof es]: string } = {
   cursorSize: "Pointer size",
   cursorWindows: "Windows ({size} px)",
   cursorFollowWindows: "Use the Windows size",
+  minimize: "Minimize",
+  maximize: "Maximize",
+  restore: "Restore",
+  close: "Close",
 };
 
 export type Key = keyof typeof es;

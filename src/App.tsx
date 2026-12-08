@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ArrowLeft,
   AudioLines,
@@ -12,6 +11,7 @@ import {
 } from "lucide-react";
 import { I18nProvider, useI18n } from "./commons/i18n";
 import { EditMenu } from "./commons/components/EditMenu";
+import { TitleBar } from "./commons/components/TitleBar";
 import { Toast } from "./commons/components/Toast";
 import { applyCursorSize, startCursorGlitch } from "./commons/cursorGlitch";
 import { startTrail } from "./commons/trail";
@@ -50,17 +50,6 @@ export default function App() {
   );
 
   useEffect(() => {
-    const fullscreen = async (e: KeyboardEvent) => {
-      if (e.key !== "F11") return;
-      e.preventDefault();
-      const window = getCurrentWindow();
-      await window.setFullscreen(!(await window.isFullscreen()));
-    };
-    addEventListener("keydown", fullscreen);
-    return () => removeEventListener("keydown", fullscreen);
-  }, []);
-
-  useEffect(() => {
     void applyCursorSize();
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const pulse = (event: PointerEvent) => {
@@ -91,6 +80,7 @@ export default function App() {
   return (
     <I18nProvider>
       <LucideProvider size={16} strokeWidth={2}>
+        <TitleBar />
         <Shell />
         {booting && <Boot />}
         <Toast />
