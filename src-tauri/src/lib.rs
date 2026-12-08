@@ -209,6 +209,7 @@ pub fn run() {
             show_in_folder,
             pick_board_image,
             read_board_image,
+            platform::cursor_size,
             platform::startup_enabled,
             platform::set_startup_enabled,
             set_language

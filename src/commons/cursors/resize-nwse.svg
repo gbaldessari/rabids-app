@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs><path id="a" d="M5 5 H14 L10.8 8.2 L23.8 21.2 L27 18 V27 H18 L21.2 23.8 L8.2 10.8 L5 14 Z"/></defs>
+  <use href="#a" fill="#ff2a4a" transform="translate(-1.2 0)"/>
+  <use href="#a" fill="#67f7ff" transform="translate(1.2 0.6)"/>
+  <use href="#a" fill="#fcee0a" stroke="#141200" stroke-width="1.2"/>
+</svg>

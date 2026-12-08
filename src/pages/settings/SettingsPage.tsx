@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { Languages, Monitor, Moon, Palette, Power, Sun } from "lucide-react";
+import { Languages, Monitor, Moon, MousePointer2, Palette, Power, Sun } from "lucide-react";
 import { commandError, Notice } from "../../commons/command";
 import { Message } from "../../commons/components/Message";
+import { MAX_CURSOR, MIN_CURSOR, savedCursorSize, setCursorSize, windowsCursorSize } from "../../commons/cursorGlitch";
 import { useI18n } from "../../commons/i18n";
 import { applyTheme, savedTheme, ThemePref } from "../../commons/theme";
+import { setTrailEnabled, trailEnabled } from "../../commons/trail";
 import { setStartupEnabled, startupEnabled } from "../../services/settings/settings.service";
 import "./settings.css";
 
@@ -80,8 +82,20 @@ function Startup() {
 function Appearance() {
   const { t, pref, setPref } = useI18n();
   const [theme, setTheme] = useState<ThemePref>(savedTheme);
+  const [trail, setTrail] = useState(trailEnabled);
+  const [cursor, setCursor] = useState(savedCursorSize);
+  const [windowsCursor, setWindowsCursor] = useState(32);
   const themeLabel = { system: t("system"), light: t("light"), dark: t("dark") };
   const langLabel = { system: t("system"), es: "Español", en: "English" };
+
+  useEffect(() => {
+    void windowsCursorSize().then(setWindowsCursor);
+  }, []);
+
+  const resize = (next: number | null) => {
+    setCursor(next);
+    void setCursorSize(next);
+  };
 
   const choose = (next: ThemePref) => {
     setTheme(next);
@@ -114,6 +128,38 @@ function Appearance() {
             {langLabel[value]}
           </label>
         ))}
+      </div>
+      <h3>
+        <MousePointer2 />
+        {t("pointer")}
+      </h3>
+      <label className="switch">
+        <input
+          type="checkbox"
+          checked={trail}
+          onChange={(event) => {
+            setTrailEnabled(event.target.checked);
+            setTrail(event.target.checked);
+          }}
+        />
+        <span>{t("cursorTrail")}</span>
+      </label>
+      <label className="slider">
+        <span>{t("cursorSize")}</span>
+        <strong>{cursor === null ? t("cursorWindows", { size: windowsCursor }) : `${cursor} px`}</strong>
+        <input
+          type="range"
+          min={MIN_CURSOR}
+          max={MAX_CURSOR}
+          step={4}
+          value={cursor ?? Math.min(MAX_CURSOR, windowsCursor)}
+          onChange={(event) => resize(Number(event.target.value))}
+        />
+      </label>
+      <div className="row">
+        <button type="button" disabled={cursor === null} onClick={() => resize(null)}>
+          {t("cursorFollowWindows")}
+        </button>
       </div>
     </section>
   );

@@ -56,6 +56,14 @@
   --avatar-ring: 90% 28%;
   --avatar-text: 95% 62%;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --cur-default: url("../cursors/default.svg") 3 2, auto;
+  --cur-pointer: url("../cursors/pointer.svg") 12 3, pointer;
+  --cur-text: url("../cursors/text.svg") 16 16, text;
+  --cur-crosshair: url("../cursors/crosshair.svg") 16 16, crosshair;
+  --cur-cell: url("../cursors/cell.svg") 16 16, cell;
+  --cur-grab: url("../cursors/grab.svg") 15 15, grab;
+  --cur-grabbing: url("../cursors/grabbing.svg") 16 18, grabbing;
+  --cur-nwse: url("../cursors/resize-nwse.svg") 16 16, nwse-resize;
   font-family: "Share Tech Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
   font-size: 14px;
   line-height: 1.45;
@@ -110,6 +118,8 @@ html,
 body,
 #root {
   height: 100%;
+html {
+  cursor: var(--cur-default);
 }
 
 body {
@@ -197,7 +207,7 @@ button {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--field);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   white-space: nowrap;
   transition:
     background-color 0.15s,
@@ -218,7 +228,22 @@ button:active:not(:disabled) {
 
 button:disabled {
   opacity: 0.5;
-  cursor: default;
+  cursor: var(--cur-default);
+}
+
+input,
+textarea {
+  cursor: var(--cur-text);
+}
+
+input[type="range"],
+input[type="checkbox"],
+input[type="radio"],
+input[type="file"],
+input[type="color"],
+input[type="button"],
+input[type="submit"] {
+  cursor: var(--cur-pointer);
 }
 
 button.primary {
@@ -373,7 +398,7 @@ input[type="range"] {
   padding: 6px 12px;
   border-radius: 7px;
   color: var(--muted);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition:
     background-color 0.15s,
     color 0.15s;
@@ -396,7 +421,7 @@ input[type="range"] {
 
 .segment:has(input:disabled) {
   opacity: 0.45;
-  cursor: default;
+  cursor: var(--cur-default);
 }
 
 .segment:has(input:checked) svg {
@@ -413,7 +438,7 @@ input[type="range"] {
   display: flex;
   align-items: center;
   gap: 12px;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 
 .switch input {
@@ -426,7 +451,7 @@ input[type="range"] {
   border: 1px solid var(--border);
   border-radius: 99px;
   background: var(--field);
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition:
     background-color 0.2s,
     border-color 0.2s;
@@ -458,11 +483,11 @@ input[type="range"] {
 
 .switch:has(input:disabled) {
   opacity: 0.45;
-  cursor: default;
+  cursor: var(--cur-default);
 }
 
 .switch input:disabled {
-  cursor: default;
+  cursor: var(--cur-default);
 }
 
 .switch span {
@@ -1152,4 +1177,40 @@ main {
 
 .actions .danger {
   margin-right: auto;
+}
+
+.cursor-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 59;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, opacity;
+}
+
+.click-pulse {
+  position: fixed;
+  z-index: 60;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border: 2px solid #fcee0a;
+  box-shadow:
+    -2px 0 0 #ff2a4a,
+    2px 1px 0 #67f7ff;
+  pointer-events: none;
+  animation: click-pulse 0.32s var(--ease) forwards;
+}
+
+@keyframes click-pulse {
+  from {
+    opacity: 1;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
 }

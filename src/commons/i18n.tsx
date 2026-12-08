@@ -100,6 +100,11 @@ const es = {
   fair: "Aceptable",
   good: "Buena",
   veryStrong: "Muy fuerte",
+  pointer: "Puntero",
+  cursorTrail: "Dejar una estela al mover el puntero",
+  cursorSize: "Tamaño del puntero",
+  cursorWindows: "Windows ({size} px)",
+  cursorFollowWindows: "Usar el tamaño de Windows",
 } as const;
 
 const en: { [K in keyof typeof es]: string } = {
@@ -198,6 +203,11 @@ const en: { [K in keyof typeof es]: string } = {
   fair: "Fair",
   good: "Good",
   veryStrong: "Very strong",
+  pointer: "Pointer",
+  cursorTrail: "Leave a trail when the pointer moves",
+  cursorSize: "Pointer size",
+  cursorWindows: "Windows ({size} px)",
+  cursorFollowWindows: "Use the Windows size",
 };
 
 export type Key = keyof typeof es;

@@ -376,7 +376,13 @@ export function BoardPage() {
   function panDown(event: ReactPointerEvent) {
     if (event.button !== 2 || !view.current) return;
     pan.current = { x: event.clientX, y: event.clientY, left: view.current.scrollLeft, top: view.current.scrollTop };
+    view.current.dataset.panning = "";
     hold(event);
+  }
+
+  function panEnd() {
+    pan.current = null;
+    delete view.current?.dataset.panning;
   }
 
   function panMove(event: ReactPointerEvent) {
@@ -1163,9 +1169,9 @@ export function BoardPage() {
         ref={view}
         onPointerDown={panDown}
         onPointerMove={panMove}
-        onPointerUp={() => {
-          pan.current = null;
-        }}
+        onPointerUp={panEnd}
+        onPointerCancel={panEnd}
+        onLostPointerCapture={panEnd}
         onContextMenu={(event) => event.preventDefault()}
       >
         <div className="slate-fit" style={{ width: PAGE_W * zoom, height: PAGE_H * zoom }}>

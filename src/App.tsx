@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { I18nProvider, useI18n } from "./commons/i18n";
 import { Toast } from "./commons/components/Toast";
+import { applyCursorSize, startCursorGlitch } from "./commons/cursorGlitch";
+import { startTrail } from "./commons/trail";
 import "./commons/styles/shell.css";
 import "./commons/styles/shared.css";
 import { AudioPage } from "./pages/audio/AudioPage";
@@ -55,6 +57,28 @@ export default function App() {
     };
     addEventListener("keydown", fullscreen);
     return () => removeEventListener("keydown", fullscreen);
+  }, []);
+
+  useEffect(() => {
+    void applyCursorSize();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const pulse = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      const ring = document.createElement("span");
+      ring.className = "click-pulse";
+      ring.style.left = `${event.clientX}px`;
+      ring.style.top = `${event.clientY}px`;
+      ring.addEventListener("animationend", () => ring.remove());
+      document.body.append(ring);
+    };
+    addEventListener("pointerdown", pulse, true);
+    const stopTrail = startTrail();
+    const stopGlitch = startCursorGlitch();
+    return () => {
+      removeEventListener("pointerdown", pulse, true);
+      stopTrail();
+      stopGlitch();
+    };
   }, []);
 
   useEffect(() => {

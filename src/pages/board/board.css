@@ -148,19 +148,19 @@ button.swatch[aria-pressed="true"] {
     linear-gradient(to right, var(--border) 1px, transparent 1px),
     linear-gradient(to bottom, var(--border) 1px, transparent 1px);
   background-size: 40px 40px;
-  cursor: crosshair;
+  cursor: var(--cur-crosshair);
 }
 
 .slate-page[data-tool="erase"] {
-  cursor: cell;
+  cursor: var(--cur-cell);
 }
 
 .slate-page[data-tool="text"] {
-  cursor: text;
+  cursor: var(--cur-text);
 }
 
 .slate-page[data-tool="select"] {
-  cursor: default;
+  cursor: var(--cur-default);
 }
 
 .slate-page[data-tool="pen"],
@@ -235,8 +235,25 @@ button.swatch[aria-pressed="true"] {
   border: 1px dashed var(--border-strong);
 }
 
+.slate-view[data-panning],
+.slate-view[data-panning] * {
+  cursor: var(--cur-grabbing);
+}
+
 .slate-image {
-  cursor: grab;
+  cursor: var(--cur-grab);
+}
+
+.slate-image:active {
+  cursor: var(--cur-grabbing);
+}
+
+.slate-image:active .icon-btn {
+  cursor: var(--cur-pointer);
+}
+
+.slate-image:active .slate-resize {
+  cursor: var(--cur-nwse);
 }
 
 .slate-resize {
@@ -247,7 +264,7 @@ button.swatch[aria-pressed="true"] {
   height: 14px;
   border: 1px solid var(--text);
   background: var(--panel);
-  cursor: nwse-resize;
+  cursor: var(--cur-nwse);
   opacity: 0;
 }
 

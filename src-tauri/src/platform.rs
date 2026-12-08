@@ -8,9 +8,9 @@ use std::{
 use windows::{
     core::HSTRING,
     Win32::System::Registry::{
-        RegCloseKey, RegDeleteKeyW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW,
-        RegSetValueExW, HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ,
-        REG_SAM_FLAGS, REG_VALUE_TYPE,
+        RegCloseKey, RegDeleteKeyW, RegDeleteValueW, RegGetValueW, RegOpenKeyExW,
+        RegQueryValueExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE,
+        KEY_SET_VALUE, REG_SAM_FLAGS, REG_SZ, REG_VALUE_TYPE, RRF_RT_REG_DWORD,
     },
 };
 
@@ -232,6 +232,25 @@ pub fn leave_unserved_dev() -> bool {
         );
     }
     true
+}
+
+/// Pointer size from Settings > Accessibility > Mouse pointer. Windows only writes it once the size changes.
+#[tauri::command]
+pub(crate) fn cursor_size() -> u32 {
+    let mut value = 0u32;
+    let mut size = std::mem::size_of::<u32>() as u32;
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            &HSTRING::from(r"Control Panel\Cursors"),
+            &HSTRING::from("CursorBaseSize"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some((&mut value as *mut u32).cast()),
+            Some(&mut size),
+        )
+    };
+    if status.0 == 0 && value > 0 { value } else { 32 }
 }
 
 /// This user's logon. `HKCU\...\Run`, so it does not need an administrator.
