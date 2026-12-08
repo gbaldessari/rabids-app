@@ -1,6 +1,6 @@
 use std::{
     env,
-    net::{SocketAddr, TcpStream},
+    net::{Ipv6Addr, SocketAddr, TcpStream},
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -183,11 +183,13 @@ fn dev_server_up() -> bool {
     let Some(port) = dev_port() else {
         return false;
     };
-    TcpStream::connect_timeout(
-        &SocketAddr::from(([127, 0, 0, 1], port)),
-        Duration::from_millis(400),
-    )
-    .is_ok()
+    // Vite on Windows often binds localhost as ::1 only. 127.0.0.1 is refused then.
+    [
+        SocketAddr::from((Ipv6Addr::LOCALHOST, port)),
+        SocketAddr::from(([127, 0, 0, 1], port)),
+    ]
+    .into_iter()
+    .any(|addr| TcpStream::connect_timeout(&addr, Duration::from_millis(400)).is_ok())
 }
 
 /// Drops the Run entry when it points at this development exe.
