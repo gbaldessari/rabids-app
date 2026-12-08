@@ -762,9 +762,29 @@ export function itemsInside(board: Board, box: Box): ItemRef[] {
   });
 }
 
+// ponytail: a fill goes with the selection when it sits inside the box of the selected ink, so a fill of an
+// unselected shape inside that box goes too. Tie each fill to its contours if that shows up.
+export function fillsWith(board: Board, items: ItemRef[]): Set<string> {
+  const boxes = items
+    .filter((item) => item.kind === "stroke" || item.kind === "shape")
+    .map((item) => itemBox(board, item))
+    .filter((box): box is Box => box !== null);
+  if (boxes.length === 0) return new Set();
+  const left = Math.min(...boxes.map((box) => box.x)) - PEN_SIZE;
+  const top = Math.min(...boxes.map((box) => box.y)) - PEN_SIZE;
+  const right = Math.max(...boxes.map((box) => box.x + box.w)) + PEN_SIZE;
+  const bottom = Math.max(...boxes.map((box) => box.y + box.h)) + PEN_SIZE;
+  return new Set(
+    (board.fills ?? [])
+      .filter((fill) => fill.loops.every((loop) => loop.every((p) => p.x >= left && p.x <= right && p.y >= top && p.y <= bottom)))
+      .map((fill) => fill.id),
+  );
+}
+
 export function translate(board: Board, items: ItemRef[], dx: number, dy: number): Board {
   const has = (kind: ItemRef["kind"], id: string) => items.some((item) => item.kind === kind && item.id === id);
   const round = (value: number) => Math.round(value * 10) / 10;
+  const fills = fillsWith(board, items);
   return {
     strokes: board.strokes.map((item) =>
       has("stroke", item.id)
@@ -774,18 +794,23 @@ export function translate(board: Board, items: ItemRef[], dx: number, dy: number
     texts: board.texts.map((item) => (has("text", item.id) ? { ...item, x: round(item.x + dx), y: round(item.y + dy) } : item)),
     images: board.images.map((item) => (has("image", item.id) ? { ...item, x: round(item.x + dx), y: round(item.y + dy) } : item)),
     shapes: board.shapes.map((item) => (has("shape", item.id) ? { ...item, x: round(item.x + dx), y: round(item.y + dy) } : item)),
-    fills: board.fills ?? [],
+    fills: (board.fills ?? []).map((item) =>
+      fills.has(item.id)
+        ? { ...item, loops: item.loops.map((loop) => loop.map((point) => ({ x: round(point.x + dx), y: round(point.y + dy) }))) }
+        : item,
+    ),
   };
 }
 
 export function withoutItems(board: Board, items: ItemRef[]): Board {
   const has = (kind: ItemRef["kind"], id: string) => items.some((item) => item.kind === kind && item.id === id);
+  const fills = fillsWith(board, items);
   return {
     strokes: board.strokes.filter((item) => !has("stroke", item.id)),
     texts: board.texts.filter((item) => !has("text", item.id)),
     images: board.images.filter((item) => !has("image", item.id)),
     shapes: board.shapes.filter((item) => !has("shape", item.id)),
-    fills: board.fills ?? [],
+    fills: (board.fills ?? []).filter((item) => !fills.has(item.id)),
   };
 }
 

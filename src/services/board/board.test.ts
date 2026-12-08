@@ -1,5 +1,5 @@
 import { arrowEnd, BOARD_KEY, BOARDS_KEY, boardBodyKey, emptyBoard, fillFace, fillHoleIds, fillRegions, fillTarget, fittedSize,
-  imageScale, hitItem, hitsStroke, imageIdsElsewhere, insideLoops, insidePolygon, loadBoardBody, loadBoards, normalizeShape, pagePoint, paintAt, parseBoard, parseBoardFile, saveBoardBody, saveBoardFile, shapeContains, translate, zoomScroll } from "./board.ts";
+  imageScale, hitItem, hitsStroke, imageIdsElsewhere, insideLoops, insidePolygon, loadBoardBody, loadBoards, normalizeShape, pagePoint, paintAt, parseBoard, parseBoardFile, saveBoardBody, saveBoardFile, shapeContains, translate, withoutItems, zoomScroll } from "./board.ts";
 
 function check(cond: boolean, message: string) {
   if (!cond) throw new Error(message);
@@ -160,6 +160,11 @@ check(hitItem(painted, { x: 10, y: 10 })?.id === "r", "hit");
 check(hitItem(painted, { x: 80, y: 80 }) === null, "miss");
 const moved = translate(painted, [{ kind: "shape", id: "r" }], 5, -2);
 check(moved.shapes[0].x === 5 && moved.shapes[0].y === -2, "move");
+const filled = { ...painted, fills: [{ id: "f", color: "red", loops: [[{ x: 2, y: 2 }, { x: 28, y: 2 }, { x: 28, y: 18 }]] }] };
+const picked = [{ kind: "shape" as const, id: "r" }];
+check(translate(filled, picked, 5, -2).fills[0].loops[0][0].x === 7, "fill moves");
+check(withoutItems(filled, picked).fills.length === 0, "fill deleted");
+check(translate(filled, [], 5, -2).fills[0].loops[0][0].x === 2, "fill stays");
 const tip = arrowEnd(0, 0, 100, 0);
 check(tip.y === 0 && tip.x < 90 && tip.x > 80, "arrow");
 const line = parseBoard(

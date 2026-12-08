@@ -17,6 +17,7 @@ import {
   Stroke,
   emptyBoard,
   fillRegions,
+  fillsWith,
   hitsFill,
   loopsPath,
   paintAt,
@@ -50,6 +51,7 @@ import { TextBox } from "./subcomponents/TextBox";
 import "./board.css";
 
 const IMAGE_LIMIT = 8 * 1024 * 1024;
+const BOARD_CLIP = "application/x-rabids-board";
 const IMAGE_EXT = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "ico"] as const;
 const PALETTE = [
   "#000000", "#7f7f7f", "#880000", "#ee0000", "#ff8800", "#ffff00", "#00aa00", "#00cc88",
@@ -346,16 +348,19 @@ export function BoardPage() {
         return;
       }
       if (typing) return;
-      if (command && event.key.toLowerCase() === "c") copySelection();
-      if (command && event.key.toLowerCase() === "x") {
-        event.preventDefault();
-        copySelection();
-        removeSelection();
-      }
       if (event.key === "Delete" || event.key === "Backspace") {
         event.preventDefault();
         removeSelection();
       }
+    };
+    const copy = (event: ClipboardEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement || selected.length === 0) return;
+      event.preventDefault();
+      copySelection();
+      event.clipboardData?.setData("text/plain", clip.current?.texts.map((item) => item.text).join("\n") ?? "");
+      event.clipboardData?.setData(BOARD_CLIP, "1");
+      if (event.type === "cut") removeSelection();
     };
     const paste = (event: ClipboardEvent) => void pasteEvent(event);
     const outside = (event: PointerEvent) => {
@@ -364,10 +369,14 @@ export function BoardPage() {
       setMenu(null);
     };
     window.addEventListener("keydown", key);
+    window.addEventListener("copy", copy);
+    window.addEventListener("cut", copy);
     window.addEventListener("paste", paste);
     window.addEventListener("pointerdown", outside);
     return () => {
       window.removeEventListener("keydown", key);
+      window.removeEventListener("copy", copy);
+      window.removeEventListener("cut", copy);
       window.removeEventListener("paste", paste);
       window.removeEventListener("pointerdown", outside);
     };
@@ -450,6 +459,7 @@ export function BoardPage() {
 
   function downCapture(event: ReactPointerEvent<HTMLDivElement>) {
     if (broken || mode !== "select" || event.button !== 0) return;
+    if (event.target instanceof Element && event.target.closest(".slate-image button, .slate-resize")) return;
     event.stopPropagation();
     const point = at(event);
     const hit = hitItem(boardRef.current, point, textSize);
@@ -885,12 +895,14 @@ export function BoardPage() {
     if (items.length === 0) return;
     const current = boardRef.current;
     const has = (kind: ItemRef["kind"], id: string) => items.some((item) => item.kind === kind && item.id === id);
+    const fills = fillsWith(current, items);
     clip.current = JSON.parse(
       JSON.stringify({
         strokes: current.strokes.filter((item) => has("stroke", item.id)),
         texts: current.texts.filter((item) => has("text", item.id)),
         images: current.images.filter((item) => has("image", item.id)),
         shapes: current.shapes.filter((item) => has("shape", item.id)),
+        fills: (current.fills ?? []).filter((item) => fills.has(item.id)),
       }),
     ) as Board;
   }
@@ -930,13 +942,25 @@ export function BoardPage() {
       texts: [...current.texts, ...source.texts.map((item) => ({ ...item, id: crypto.randomUUID(), x: round(item.x + dx), y: round(item.y + dy) }))],
       images: [...current.images, ...images],
       shapes: [...current.shapes, ...source.shapes.map((item) => ({ ...item, id: crypto.randomUUID(), x: round(item.x + dx), y: round(item.y + dy) }))],
-      fills: current.fills ?? [],
+      fills: [
+        ...(current.fills ?? []),
+        ...source.fills.map((item) => ({
+          ...item,
+          id: crypto.randomUUID(),
+          loops: item.loops.map((loop) => loop.map((point) => ({ x: round(point.x + dx), y: round(point.y + dy) }))),
+        })),
+      ],
     }));
   }
 
   async function pasteEvent(event: ClipboardEvent) {
     const target = event.target;
     if (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) return;
+    if (clip.current && event.clipboardData?.types.includes(BOARD_CLIP)) {
+      event.preventDefault();
+      await pasteClip(cursor.current);
+      return;
+    }
     const image = [...(event.clipboardData?.items ?? [])].find((item) => item.type.startsWith("image/"))?.getAsFile();
     if (image) {
       event.preventDefault();
@@ -1181,6 +1205,10 @@ export function BoardPage() {
           style={{ transform: `scale(${zoom})` }}
           onPointerDownCapture={downCapture}
           onPointerDown={down}
+          onMouseDown={(event) => {
+            // The new text box takes focus on pointerdown; the click's mousedown would blur it and drop it as empty.
+            if (mode === "text" && event.target === event.currentTarget) event.preventDefault();
+          }}
           onPointerMove={move}
           onPointerUp={up}
           onPointerCancel={up}
