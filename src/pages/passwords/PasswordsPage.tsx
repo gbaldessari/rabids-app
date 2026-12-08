@@ -93,13 +93,12 @@ function IconButton({ label, className = "icon-btn", ...props }: { label: string
 }
 
 function CopyButton({ text, label, done }: { text: string; label: string; done: string }) {
-  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
 
   const copy = () =>
     copyPassword(text).then(() => {
       setCopied(true);
-      toast(t("copiedClear", { text: done }));
+      toast(done);
       window.setTimeout(() => setCopied(false), 1500);
     });
 

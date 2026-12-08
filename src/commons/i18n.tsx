@@ -100,7 +100,6 @@ const es = {
   fair: "Aceptable",
   good: "Buena",
   veryStrong: "Muy fuerte",
-  copiedClear: "{text} · se borrará en 30 s",
 } as const;
 
 const en: { [K in keyof typeof es]: string } = {
@@ -199,7 +198,6 @@ const en: { [K in keyof typeof es]: string } = {
   fair: "Fair",
   good: "Good",
   veryStrong: "Very strong",
-  copiedClear: "{text} · cleared in 30 s",
 };
 
 export type Key = keyof typeof es;

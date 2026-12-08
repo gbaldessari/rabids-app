@@ -1,8 +1,4 @@
-use std::{
-    sync::Mutex,
-    thread,
-    time::Duration,
-};
+use std::sync::Mutex;
 
 use arboard::{Clipboard, SetExtWindows};
 use rand::{rand_core::UnwrapErr, rngs::SysRng, seq::SliceRandom, RngExt};
@@ -82,11 +78,7 @@ pub(crate) fn copy_to_clipboard(text: String) -> Result<(), String> {
     Clipboard::new()
         .and_then(|mut c| c.set().exclude_from_monitoring().text(text.as_str()))
         .map_err(err)?;
-    *COPIED.lock().unwrap() = Some(text.clone());
-    thread::spawn(move || {
-        thread::sleep(Duration::from_secs(30));
-        clear_clipboard_if(&text);
-    });
+    *COPIED.lock().unwrap() = Some(text);
     Ok(())
 }
 
