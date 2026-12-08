@@ -459,7 +459,7 @@ export function BoardPage() {
 
   function downCapture(event: ReactPointerEvent<HTMLDivElement>) {
     if (broken || mode !== "select" || event.button !== 0) return;
-    if (event.target instanceof Element && event.target.closest(".slate-image button, .slate-resize")) return;
+    if (event.target instanceof Element && event.target.closest(".slate-image button, .slate-resize, .slate-grip")) return;
     event.stopPropagation();
     const point = at(event);
     const hit = hitItem(boardRef.current, point, textSize);
@@ -598,7 +598,8 @@ export function BoardPage() {
     if (event.button !== 0) return;
     event.stopPropagation();
     hold(event);
-    if (!gesture.current) gesture.current = boardRef.current;
+    endGesture();
+    gesture.current = boardRef.current;
     const origin = at(event);
     drag.current = { id: item.id, kind, x: item.x, y: item.y, ox: origin.x, oy: origin.y };
   }
@@ -1250,9 +1251,13 @@ export function BoardPage() {
               key={item.id}
               item={item}
               writing={t("noteBody")}
+              move={t("move")}
               onChange={(text) => changeText(item.id, text)}
               onRemove={() => removeText(item.id)}
               onFinish={endGesture}
+              onDragDown={(event) => beginDrag(event, "text", item)}
+              onDragMove={dragMove}
+              onDragEnd={dragEnd}
             />
           ))}
           {board.images.map((item) => (

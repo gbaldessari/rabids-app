@@ -1,13 +1,7 @@
 import { RefObject, useEffect, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { inApp } from "../command";
-import { acceptedPaths, dropHits, firstAccepted } from "../dropHit";
-
-function rootZoom() {
-  const root = document.getElementById("root");
-  const zoom = Number.parseFloat(root ? getComputedStyle(root).getPropertyValue("zoom") : "");
-  return Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
-}
+import { acceptedPaths, dropHits, firstAccepted, rootZoom } from "../dropHit";
 
 export function useFileDrop(
   zone: RefObject<HTMLElement | null>,

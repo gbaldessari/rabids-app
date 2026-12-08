@@ -39,6 +39,7 @@ export const zh: Dict = {
   penRed: "红色",
   penBlue: "蓝色",
   resizeImage: "调整大小",
+  move: "移动",
   imageTooBig: "图片超过 8 MB。",
   imageFailed: "无法保存图片。",
   boardBroken: "无法读取已保存的白板。不会覆盖它。",

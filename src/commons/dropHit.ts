@@ -1,3 +1,9 @@
+export function rootZoom() {
+  const root = document.getElementById("root");
+  const zoom = Number.parseFloat(root ? getComputedStyle(root).getPropertyValue("zoom") : "");
+  return Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+}
+
 export type DropBox = { left: number; top: number; right: number; bottom: number; width: number; height: number };
 
 // Tauri reports physical pixels. CSS zoom scales the box the page measures.

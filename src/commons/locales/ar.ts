@@ -39,6 +39,7 @@ export const ar: Dict = {
   penRed: "أحمر",
   penBlue: "أزرق",
   resizeImage: "تغيير الحجم",
+  move: "نقل",
   imageTooBig: "حجم الصورة أكبر من 8 ميغابايت.",
   imageFailed: "تعذّر حفظ الصورة.",
   boardBroken: "تعذّرت قراءة اللوح المحفوظ. لن يتم استبداله.",

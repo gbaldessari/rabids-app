@@ -39,6 +39,7 @@ export const pt: Dict = {
   penRed: "Vermelho",
   penBlue: "Azul",
   resizeImage: "Redimensionar",
+  move: "Mover",
   imageTooBig: "A imagem tem mais de 8 MB.",
   imageFailed: "Não foi possível salvar a imagem.",
   boardBroken: "Não foi possível ler o quadro salvo. Ele não será substituído.",

@@ -39,6 +39,7 @@ export const hi: Dict = {
   penRed: "लाल",
   penBlue: "नीला",
   resizeImage: "आकार बदलें",
+  move: "खिसकाएँ",
   imageTooBig: "चित्र 8 MB से बड़ा है।",
   imageFailed: "चित्र सहेजा नहीं जा सका।",
   boardBroken: "सहेजा गया बोर्ड पढ़ा नहीं जा सका। उसे बदला नहीं जाएगा।",

@@ -39,6 +39,7 @@ export const ja: Dict = {
   penRed: "赤",
   penBlue: "青",
   resizeImage: "サイズ変更",
+  move: "移動",
   imageTooBig: "画像が 8 MB を超えています。",
   imageFailed: "画像を保存できませんでした。",
   boardBroken: "保存されたボードを読み込めませんでした。上書きはしません。",

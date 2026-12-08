@@ -180,10 +180,39 @@ button.swatch[aria-pressed="true"] {
   pointer-events: none;
 }
 
-.slate-text,
+.slate-note,
 .slate-image {
   position: absolute;
   z-index: 1;
+}
+
+.slate-grip {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 1.35em;
+  margin-right: 2px;
+  color: var(--muted);
+  cursor: var(--cur-grab);
+  opacity: 0;
+  touch-action: none;
+}
+
+.slate-grip:active {
+  cursor: var(--cur-grabbing);
+}
+
+.slate-grip svg {
+  width: 14px;
+  height: 14px;
+}
+
+.slate-note:hover .slate-grip,
+.slate-note:focus-within .slate-grip {
+  opacity: 1;
 }
 
 .slate-text {

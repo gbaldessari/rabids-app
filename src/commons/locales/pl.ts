@@ -39,6 +39,7 @@ export const pl: Dict = {
   penRed: "Czerwony",
   penBlue: "Niebieski",
   resizeImage: "Zmień rozmiar",
+  move: "Przenieś",
   imageTooBig: "Obraz jest większy niż 8 MB.",
   imageFailed: "Nie udało się zapisać obrazu.",
   boardBroken: "Nie udało się odczytać zapisanej tablicy. Nie zostanie zastąpiona.",

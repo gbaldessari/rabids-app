@@ -39,6 +39,7 @@ export const tr: Dict = {
   penRed: "Kırmızı",
   penBlue: "Mavi",
   resizeImage: "Yeniden boyutlandır",
+  move: "Taşı",
   imageTooBig: "Görsel 8 MB'tan büyük.",
   imageFailed: "Görsel kaydedilemedi.",
   boardBroken: "Kayıtlı pano okunamadı. Üzerine yazılmayacak.",

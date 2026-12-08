@@ -39,6 +39,7 @@ export const fr: Dict = {
   penRed: "Rouge",
   penBlue: "Bleu",
   resizeImage: "Redimensionner",
+  move: "Déplacer",
   imageTooBig: "L'image dépasse 8 Mo.",
   imageFailed: "Impossible d'enregistrer l'image.",
   boardBroken: "Le tableau enregistré est illisible. Il ne sera pas remplacé.",

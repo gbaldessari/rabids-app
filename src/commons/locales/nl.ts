@@ -39,6 +39,7 @@ export const nl: Dict = {
   penRed: "Rood",
   penBlue: "Blauw",
   resizeImage: "Formaat wijzigen",
+  move: "Verplaatsen",
   imageTooBig: "De afbeelding is groter dan 8 MB.",
   imageFailed: "De afbeelding kon niet worden opgeslagen.",
   boardBroken: "Het opgeslagen bord kon niet worden gelezen. Het wordt niet vervangen.",

@@ -39,6 +39,7 @@ export const ko: Dict = {
   penRed: "빨강",
   penBlue: "파랑",
   resizeImage: "크기 조정",
+  move: "이동",
   imageTooBig: "이미지가 8MB보다 큽니다.",
   imageFailed: "이미지를 저장할 수 없습니다.",
   boardBroken: "저장된 보드를 읽을 수 없습니다. 덮어쓰지 않습니다.",

@@ -39,6 +39,7 @@ export const de: Dict = {
   penRed: "Rot",
   penBlue: "Blau",
   resizeImage: "Größe ändern",
+  move: "Verschieben",
   imageTooBig: "Das Bild ist größer als 8 MB.",
   imageFailed: "Das Bild konnte nicht gespeichert werden.",
   boardBroken: "Die gespeicherte Tafel konnte nicht gelesen werden. Sie wird nicht ersetzt.",

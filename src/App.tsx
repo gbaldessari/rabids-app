@@ -13,6 +13,7 @@ import { I18nProvider, useI18n } from "./commons/i18n";
 import { EditMenu } from "./commons/components/EditMenu";
 import { TitleBar } from "./commons/components/TitleBar";
 import { Toast } from "./commons/components/Toast";
+import { Tooltip } from "./commons/components/Tooltip";
 import { applyCursorSize, startCursorGlitch } from "./commons/cursorGlitch";
 import { startTrail } from "./commons/trail";
 import "./commons/styles/shell.css";
@@ -85,6 +86,7 @@ export default function App() {
         {booting && <Boot />}
         <Toast />
         <EditMenu />
+        <Tooltip />
       </LucideProvider>
     </I18nProvider>
   );

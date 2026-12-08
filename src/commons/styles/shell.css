@@ -1396,6 +1396,38 @@ main {
   box-shadow: 0 12px 28px var(--shadow);
 }
 
+.tooltip {
+  position: fixed;
+  z-index: 60;
+  max-width: 260px;
+  padding: 4px 9px;
+  border: 1px solid var(--border-strong);
+  border-inline-start: 2px solid var(--accent);
+  background: var(--panel);
+  box-shadow: 0 8px 20px var(--shadow);
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  pointer-events: none;
+  animation: tooltip-in 0.12s ease both;
+}
+
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltip {
+    animation: none;
+  }
+}
+
 .edit-menu hr {
   width: 100%;
   margin: 4px 0;
