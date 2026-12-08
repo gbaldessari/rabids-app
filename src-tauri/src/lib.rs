@@ -21,7 +21,7 @@ pub(crate) fn err(e: impl ToString) -> String {
 
 #[tauri::command]
 fn set_language(lang: String) {
-    i18n::set_english(lang == "en");
+    i18n::set_language(&lang);
 }
 
 #[tauri::command]

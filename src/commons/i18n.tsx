@@ -1,7 +1,21 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { ar } from "./locales/ar";
+import { de } from "./locales/de";
+import { fr } from "./locales/fr";
+import { hi } from "./locales/hi";
+import { it } from "./locales/it";
+import { ja } from "./locales/ja";
+import { ko } from "./locales/ko";
+import { nl } from "./locales/nl";
+import { pl } from "./locales/pl";
+import { pt } from "./locales/pt";
+import { ru } from "./locales/ru";
+import { tr } from "./locales/tr";
+import { zh } from "./locales/zh";
 
-export type Lang = "es" | "en";
+export const LANGS = ["es", "en", "fr", "pt", "de", "it", "nl", "ar", "zh", "ja", "ko", "ru", "hi", "tr", "pl"] as const;
+export type Lang = (typeof LANGS)[number];
 export type LangPref = "system" | Lang;
 
 const es = {
@@ -226,17 +240,44 @@ const en: { [K in keyof typeof es]: string } = {
   close: "Close",
 };
 
+export type Dict = typeof en;
+
+export const LANG_NAMES: Record<Lang, string> = {
+  es: "Español",
+  en: "English",
+  fr: "Français",
+  pt: "Português",
+  de: "Deutsch",
+  it: "Italiano",
+  nl: "Nederlands",
+  ar: "العربية",
+  zh: "中文",
+  ja: "日本語",
+  ko: "한국어",
+  ru: "Русский",
+  hi: "हिन्दी",
+  tr: "Türkçe",
+  pl: "Polski",
+};
+const DICTS: Record<Lang, Dict> = { es, en, fr, pt, de, it, nl, ar, zh, ja, ko, ru, hi, tr, pl };
+
 export type Key = keyof typeof es;
 
 const KEY = "rabids-lang";
 
+function isLang(value: string | null): value is Lang {
+  return (LANGS as readonly (string | null)[]).includes(value);
+}
+
+/** A Windows language the app does not have falls back to English. */
 export function systemLang(): Lang {
-  return navigator.language.toLowerCase().startsWith("en") ? "en" : "es";
+  const code = navigator.language.toLowerCase().split("-")[0];
+  return isLang(code) ? code : "en";
 }
 
 export function savedLangPref(): LangPref {
   const value = localStorage.getItem(KEY);
-  return value === "es" || value === "en" || value === "system" ? value : "system";
+  return isLang(value) || value === "system" ? value : "system";
 }
 
 export function resolveLang(pref: LangPref): Lang {
@@ -263,6 +304,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     invoke("set_language", { lang }).catch(() => {});
   }, [lang]);
 
@@ -271,7 +313,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     setPrefState(next);
   };
 
-  const t = (key: Key, vars?: Record<string, string | number>) => format((lang === "en" ? en : es)[key], vars);
+  const t = (key: Key, vars?: Record<string, string | number>) => format(DICTS[lang][key], vars);
 
   return <Context.Provider value={{ pref, lang, setPref, t }}>{children}</Context.Provider>;
 }

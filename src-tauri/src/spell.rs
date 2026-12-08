@@ -1,6 +1,18 @@
 pub(crate) fn tags(lang: &str) -> &'static [&'static str] {
     match lang {
         "en" => &["en-US", "en-GB"],
+        "fr" => &["fr-FR", "fr-CA", "fr"],
+        "pt" => &["pt-BR", "pt-PT", "pt"],
+        "de" => &["de-DE", "de-AT", "de-CH", "de"],
+        "it" => &["it-IT", "it"],
+        "nl" => &["nl-NL", "nl-BE", "nl"],
+        "ar" => &["ar-SA", "ar-EG", "ar"],
+        "ru" => &["ru-RU", "ru"],
+        "hi" => &["hi-IN", "hi"],
+        "tr" => &["tr-TR", "tr"],
+        "pl" => &["pl-PL", "pl"],
+        // Windows ships no spell checker for these, and their words are not split by spaces.
+        "zh" | "ja" | "ko" => &[],
         _ => &["es-ES", "es-MX", "es"],
     }
 }

@@ -1,8 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
+import { Lang } from "../../commons/i18n";
 
 export const AUDIO_EXT = ["ogg", "opus", "mp3", "wav", "m4a", "webm", "flac"] as const;
 
-export type AudioLang = "auto" | "es" | "en";
+export type AudioLang = "auto" | Lang;
 
 export type Transcript = {
   language: string;

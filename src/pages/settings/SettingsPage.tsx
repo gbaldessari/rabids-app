@@ -3,7 +3,7 @@ import { Languages, Monitor, Moon, MousePointer2, Palette, Power, Sun } from "lu
 import { commandError, Notice } from "../../commons/command";
 import { Message } from "../../commons/components/Message";
 import { MAX_CURSOR, MIN_CURSOR, savedCursorSize, setCursorSize, windowsCursorSize } from "../../commons/cursorGlitch";
-import { useI18n } from "../../commons/i18n";
+import { LANG_NAMES, LANGS, useI18n } from "../../commons/i18n";
 import { applyTheme, savedTheme, ThemePref } from "../../commons/theme";
 import { setTrailEnabled, trailEnabled } from "../../commons/trail";
 import { setStartupEnabled, startupEnabled } from "../../services/settings/settings.service";
@@ -14,7 +14,7 @@ const THEME_OPTIONS = [
   ["light", Sun],
   ["dark", Moon],
 ] as const;
-const LANG_OPTIONS = ["system", "es", "en"] as const;
+const LANG_OPTIONS = ["system", ...LANGS] as const;
 
 export function SettingsPage() {
   const { t } = useI18n();
@@ -86,7 +86,7 @@ function Appearance() {
   const [cursor, setCursor] = useState(savedCursorSize);
   const [windowsCursor, setWindowsCursor] = useState(32);
   const themeLabel = { system: t("system"), light: t("light"), dark: t("dark") };
-  const langLabel = { system: t("system"), es: "Español", en: "English" };
+  const langLabel = { system: t("system"), ...LANG_NAMES };
 
   useEffect(() => {
     void windowsCursorSize().then(setWindowsCursor);

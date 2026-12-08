@@ -18,6 +18,68 @@
   font-display: swap;
 }
 
+/* Scripts the two fonts above lack. scripts/fonts.py writes these files. */
+@font-face {
+  font-family: Rajdhani;
+  src: url("../../fonts/Rajdhani-Medium.woff2") format("woff2");
+  font-weight: 400 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("../../fonts/JetBrainsMono.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Tektur;
+  src: url("../../fonts/Tektur.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Noto Kufi Arabic";
+  src: url("../../fonts/NotoKufiArabic.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+@font-face {
+  font-family: "Noto Sans SC";
+  src: url("../../fonts/NotoSansSC.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+FF00-FFEF;
+}
+
+@font-face {
+  font-family: "M PLUS 1 Code";
+  src: url("../../fonts/MPLUS1Code.woff2") format("woff2");
+  font-weight: 100 700;
+  font-display: swap;
+  unicode-range: U+3000-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF, U+FF00-FFEF;
+}
+
+@font-face {
+  font-family: "Rabids Hangul Coding";
+  src: url("../../fonts/RabidsHangulCoding-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+1100-11FF, U+3000-303F, U+3130-318F, U+AC00-D7AF, U+FF00-FFEF;
+}
+
+@font-face {
+  font-family: "Rabids Hangul Coding";
+  src: url("../../fonts/RabidsHangulCoding-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+1100-11FF, U+3000-303F, U+3130-318F, U+AC00-D7AF, U+FF00-FFEF;
+}
+
 :root {
   color-scheme: dark;
   --bg: #070704;
@@ -64,11 +126,42 @@
   --cur-grab: url("../cursors/grab.svg") 15 15, grab;
   --cur-grabbing: url("../cursors/grabbing.svg") 16 18, grabbing;
   --cur-nwse: url("../cursors/resize-nwse.svg") 16 16, nwse-resize;
-  font-family: "Share Tech Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  /* Text in a script the main font lacks falls through this list, so a note in Russian still gets a matching font. */
+  --font-scripts: "JetBrains Mono", Tektur, "Noto Kufi Arabic", "Noto Sans SC", "M PLUS 1 Code", "Rabids Hangul Coding", Rajdhani;
+  --font-text: "Share Tech Mono", var(--font-scripts), "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --font-display: Rajdhani, var(--font-scripts), "Segoe UI", sans-serif;
+  font-family: var(--font-text);
   font-size: 14px;
   line-height: 1.45;
   color: var(--text);
   background: var(--bg);
+}
+
+/* Share Tech Mono has no Cyrillic, Turkish ğ ş, or Polish ą ę, so a word would mix two fonts. */
+:root:is([lang="ru"], [lang="tr"], [lang="pl"]) {
+  --font-text: "JetBrains Mono", var(--font-scripts), Consolas, monospace;
+}
+
+:root[lang="ru"] {
+  --font-display: Tektur, var(--font-scripts), "Segoe UI", sans-serif;
+}
+
+/* Han characters take the Japanese or Korean forms, not the Chinese ones. */
+:root[lang="ja"] {
+  --font-scripts: "M PLUS 1 Code", "JetBrains Mono", Tektur, "Noto Kufi Arabic", "Noto Sans SC", "Rabids Hangul Coding", Rajdhani;
+}
+
+:root[lang="ko"] {
+  --font-scripts: "Rabids Hangul Coding", "JetBrains Mono", Tektur, "Noto Kufi Arabic", "M PLUS 1 Code", "Noto Sans SC", Rajdhani;
+}
+
+:root[lang="hi"] {
+  --font-text: Rajdhani, "Share Tech Mono", var(--font-scripts), sans-serif;
+}
+
+/* Spacing between letters breaks Arabic joins and Devanagari bars, and spreads CJK apart. */
+:root:is([lang="ar"], [lang="zh"], [lang="ja"], [lang="ko"], [lang="hi"]) :is(*, ::before, ::after) {
+  letter-spacing: 0 !important;
 }
 
 :root[data-theme="light"] {
@@ -328,7 +421,7 @@ button.big {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding-right: 4px;
+  padding-inline-end: 4px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--field);
@@ -348,7 +441,7 @@ button.big {
 
 .field:has(textarea) {
   align-items: stretch;
-  padding-right: 0;
+  padding-inline-end: 0;
 }
 
 .field input,
@@ -468,7 +561,7 @@ input[type="range"] {
   content: "";
   position: absolute;
   top: 2px;
-  left: 2px;
+  inset-inline-start: 2px;
   width: 16px;
   height: 16px;
   border-radius: 50%;
@@ -486,6 +579,16 @@ input[type="range"] {
 .switch input:checked::after {
   background: var(--ink);
   transform: translateX(18px);
+}
+
+[dir="rtl"] .switch input:checked::after {
+  transform: translateX(-18px);
+}
+
+/* Passwords and paths read left to right in any language. */
+[dir="rtl"] :is(.generated output, .file-name) {
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 
 .switch:has(input:disabled) {
@@ -698,9 +801,9 @@ input[type="range"] {
   flex: 1;
   align-items: center;
   gap: 8px;
-  padding-left: 12px;
+  padding-inline-start: 12px;
   color: var(--muted);
-  font-family: Rajdhani, "Segoe UI", sans-serif;
+  font-family: var(--font-display);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.14em;
@@ -743,7 +846,7 @@ input[type="range"] {
   gap: 10px;
   min-height: 0;
   padding: 14px 12px 12px;
-  border-right: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
   background: var(--sidebar);
 }
 
@@ -812,7 +915,7 @@ input[type="range"] {
   padding: 7px 8px;
   border-color: transparent;
   background: transparent;
-  text-align: left;
+  text-align: start;
   animation: fade-up 0.25s var(--ease) both;
 }
 
@@ -830,7 +933,7 @@ input[type="range"] {
   position: absolute;
   top: 9px;
   bottom: 9px;
-  left: -5px;
+  inset-inline-start: -5px;
   width: 3px;
   border-radius: 3px;
   background: var(--accent-text);
@@ -1116,8 +1219,8 @@ main {
   flex-direction: column;
   gap: 10px;
   min-height: 0;
-  padding-right: 12px;
-  border-right: 1px solid var(--border);
+  padding-inline-end: 12px;
+  border-inline-end: 1px solid var(--border);
 }
 
 .pass-detail {
@@ -1133,7 +1236,7 @@ main {
 .back {
   display: none;
   align-self: flex-start;
-  padding-left: 0;
+  padding-inline-start: 0;
 }
 
 /* Avatars get one of eight hues from a hash of the title. */
@@ -1316,7 +1419,7 @@ main {
 }
 
 .edit-menu .edit-suggestion {
-  font-family: "Share Tech Mono", Consolas, monospace;
+  font-family: var(--font-text);
   letter-spacing: 0;
   text-transform: none;
 }

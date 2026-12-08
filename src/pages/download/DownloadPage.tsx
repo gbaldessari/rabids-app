@@ -106,6 +106,7 @@ export function DownloadPage() {
         <input
           aria-label={t("mediaUrl")}
           placeholder="https://"
+          dir="ltr"
           value={url}
           disabled={busy}
           autoCapitalize="off"

@@ -43,7 +43,7 @@
 }
 
 .tool-split .tool-caret {
-  margin-left: -1px;
+  margin-inline-start: -1px;
   padding-inline: 6px;
   caret-color: transparent;
 }
@@ -51,7 +51,7 @@
 .slate-menu {
   position: absolute;
   top: calc(100% + 4px);
-  left: 0;
+  inset-inline-start: 0;
   z-index: 6;
   display: flex;
   flex-direction: column;
@@ -124,7 +124,9 @@ button.swatch[aria-pressed="true"] {
   outline-offset: 2px;
 }
 
+/* The drawing keeps page coordinates from the left; in RTL the scroll origin would flip. */
 .slate-view {
+  direction: ltr;
   flex: 1;
   min-height: 0;
   overflow: auto;

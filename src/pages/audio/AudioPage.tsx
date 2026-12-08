@@ -3,7 +3,7 @@ import { AudioLines, Copy, LoaderCircle, Upload } from "lucide-react";
 import { commandError, Notice, toast } from "../../commons/command";
 import { Message } from "../../commons/components/Message";
 import { useFileDrop } from "../../commons/hooks/useFileDrop";
-import { useI18n } from "../../commons/i18n";
+import { LANG_NAMES, LANGS, useI18n } from "../../commons/i18n";
 import { AUDIO_EXT, AudioLang, pickAudio, Transcript, transcribeAudio } from "../../services/audio/audio.service";
 import "./audio.css";
 
@@ -78,10 +78,10 @@ export function AudioPage() {
         )}
       </div>
       <div className="segmented" role="radiogroup" aria-label={t("language")}>
-        {(["auto", "es", "en"] as const).map((value) => (
+        {(["auto", ...LANGS] as const).map((value) => (
           <label key={value} className="segment">
             <input type="radio" name="audio-lang" checked={lang === value} disabled={busy} onChange={() => setLang(value)} />
-            {value === "auto" ? t("autoLang") : value === "es" ? "Español" : "English"}
+            {value === "auto" ? t("autoLang") : LANG_NAMES[value]}
           </label>
         ))}
       </div>

@@ -12,7 +12,7 @@
   }
 
   .sidebar {
-    border-right: none;
+    border-inline-end: none;
   }
 
   /* display: none restarts animations, so Back replays this each time a list comes back. */
@@ -38,8 +38,8 @@
 
   .pass-list {
     flex: 1;
-    padding-right: 0;
-    border-right: none;
+    padding-inline-end: 0;
+    border-inline-end: none;
   }
 
   main {
@@ -188,7 +188,7 @@ button,
 .brand,
 .term-kicker,
 .boot {
-  font-family: Rajdhani, "Segoe UI", sans-serif;
+  font-family: var(--font-display);
 }
 
 button {
@@ -205,7 +205,7 @@ h1,
 }
 
 .entry-heading h2 {
-  font-family: "Share Tech Mono", Consolas, monospace;
+  font-family: var(--font-text);
   letter-spacing: 0.02em;
   text-transform: none;
 }
@@ -301,7 +301,7 @@ input[type="range"] {
 
 .caret::after {
   content: "▍";
-  margin-left: 6px;
+  margin-inline-start: 6px;
   animation: blink 1.05s steps(1) infinite;
 }
 
@@ -346,6 +346,10 @@ input[type="range"] {
 
 .item[aria-current="true"] {
   box-shadow: inset 2px 0 0 var(--accent);
+}
+
+[dir="rtl"] :is(.nav, .item)[aria-current="true"] {
+  box-shadow: inset -2px 0 0 var(--accent);
 }
 
 /* Phosphor flicker. The panel is in place by the third frame, so nothing moves under the pointer late. */
