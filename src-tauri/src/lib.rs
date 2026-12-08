@@ -2,6 +2,7 @@ mod download;
 mod i18n;
 mod password;
 mod platform;
+mod spell;
 mod transcribe;
 
 use std::{
@@ -21,6 +22,11 @@ pub(crate) fn err(e: impl ToString) -> String {
 #[tauri::command]
 fn set_language(lang: String) {
     i18n::set_english(lang == "en");
+}
+
+#[tauri::command]
+fn spell_suggestions(word: String, lang: String) -> Vec<String> {
+    spell::suggestions(&word, &lang)
 }
 
 pub(crate) fn tail_text(stderr: &str, stdout: &str, empty: String) -> String {
@@ -212,7 +218,8 @@ pub fn run() {
             platform::cursor_size,
             platform::startup_enabled,
             platform::set_startup_enabled,
-            set_language
+            set_language,
+            spell_suggestions
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

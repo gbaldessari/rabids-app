@@ -1172,7 +1172,6 @@ export function BoardPage() {
         onPointerUp={panEnd}
         onPointerCancel={panEnd}
         onLostPointerCapture={panEnd}
-        onContextMenu={(event) => event.preventDefault()}
       >
         <div className="slate-fit" style={{ width: PAGE_W * zoom, height: PAGE_H * zoom }}>
         <div

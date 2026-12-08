@@ -11,6 +11,7 @@ import {
   WandSparkles,
 } from "lucide-react";
 import { I18nProvider, useI18n } from "./commons/i18n";
+import { EditMenu } from "./commons/components/EditMenu";
 import { Toast } from "./commons/components/Toast";
 import { applyCursorSize, startCursorGlitch } from "./commons/cursorGlitch";
 import { startTrail } from "./commons/trail";
@@ -93,6 +94,7 @@ export default function App() {
         <Shell />
         {booting && <Boot />}
         <Toast />
+        <EditMenu />
       </LucideProvider>
     </I18nProvider>
   );
