@@ -35,6 +35,7 @@ export const pl: Dict = {
   select: "Zaznacz",
   color: "Kolor",
   penInk: "Atrament",
+  customColor: "Własny kolor",
   penYellow: "Żółty",
   penRed: "Czerwony",
   penBlue: "Niebieski",
@@ -110,4 +111,9 @@ export const pl: Dict = {
   maximize: "Maksymalizuj",
   restore: "Przywróć",
   close: "Zamknij",
+  pin: "Przypnij",
+  unpin: "Odepnij",
+  reorder: "Zmień kolejność",
+  collapseSidebar: "Zwiń menu",
+  expandSidebar: "Pokaż menu",
 };

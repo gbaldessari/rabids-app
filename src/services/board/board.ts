@@ -1,3 +1,5 @@
+import { pinFirst } from "../../commons/order";
+
 export const BOARD_KEY = "rabids-board";
 export const BOARDS_KEY = "rabids-boards";
 
@@ -26,7 +28,7 @@ export type BoardShape = {
 };
 export type BoardFill = { id: string; color: BoardColor; loops: Point[][] };
 export type Board = { strokes: Stroke[]; texts: BoardText[]; images: BoardImage[]; shapes: BoardShape[]; fills: BoardFill[] };
-export type BoardMeta = { id: string; title: string };
+export type BoardMeta = { id: string; title: string; pinned?: boolean };
 export type BoardFile = { active: string; boards: BoardMeta[] };
 export type ItemRef = { kind: "stroke" | "shape" | "text" | "image"; id: string };
 export type Box = { x: number; y: number; w: number; h: number };
@@ -829,11 +831,14 @@ export function parseBoardFile(raw: string): BoardFile {
   const boards = file.boards.map((item) => {
     const board = asRecord(item);
     if (typeof board.id !== "string" || !board.id || typeof board.title !== "string" || seen.has(board.id)) throw new Error("board");
+    if (board.pinned != null && typeof board.pinned !== "boolean") throw new Error("board");
     seen.add(board.id);
-    return { id: board.id, title: board.title };
+    const meta: BoardMeta = { id: board.id, title: board.title };
+    if (board.pinned === true) meta.pinned = true;
+    return meta;
   });
   if (!seen.has(file.active)) throw new Error("board");
-  return { active: file.active, boards };
+  return { active: file.active, boards: pinFirst(boards) };
 }
 
 export function loadBoardBody(id: string, store: Store = localStorage): { board: Board; broken: boolean } {

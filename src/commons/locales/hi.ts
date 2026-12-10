@@ -35,6 +35,7 @@ export const hi: Dict = {
   select: "चुनें",
   color: "रंग",
   penInk: "स्याही",
+  customColor: "अपना रंग",
   penYellow: "पीला",
   penRed: "लाल",
   penBlue: "नीला",
@@ -110,4 +111,9 @@ export const hi: Dict = {
   maximize: "बड़ा करें",
   restore: "पहले जैसा करें",
   close: "बंद करें",
+  pin: "पिन करें",
+  unpin: "पिन हटाएँ",
+  reorder: "क्रम बदलें",
+  collapseSidebar: "मेनू छोटा करें",
+  expandSidebar: "मेनू दिखाएँ",
 };

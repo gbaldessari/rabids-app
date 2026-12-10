@@ -53,6 +53,7 @@ const es = {
   select: "Seleccionar",
   color: "Color",
   penInk: "Tinta",
+  customColor: "Color propio",
   penYellow: "Amarillo",
   penRed: "Rojo",
   penBlue: "Azul",
@@ -128,6 +129,11 @@ const es = {
   maximize: "Maximizar",
   restore: "Restaurar",
   close: "Cerrar",
+  pin: "Fijar",
+  unpin: "Desfijar",
+  reorder: "Reordenar",
+  collapseSidebar: "Minimizar menú",
+  expandSidebar: "Mostrar menú",
 } as const;
 
 const en: { [K in keyof typeof es]: string } = {
@@ -165,6 +171,7 @@ const en: { [K in keyof typeof es]: string } = {
   select: "Select",
   color: "Color",
   penInk: "Ink",
+  customColor: "Custom color",
   penYellow: "Yellow",
   penRed: "Red",
   penBlue: "Blue",
@@ -240,6 +247,11 @@ const en: { [K in keyof typeof es]: string } = {
   maximize: "Maximize",
   restore: "Restore",
   close: "Close",
+  pin: "Pin",
+  unpin: "Unpin",
+  reorder: "Reorder",
+  collapseSidebar: "Collapse menu",
+  expandSidebar: "Show menu",
 };
 
 export type Dict = typeof en;

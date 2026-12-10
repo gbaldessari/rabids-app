@@ -35,6 +35,7 @@ export const ar: Dict = {
   select: "تحديد",
   color: "اللون",
   penInk: "حبر",
+  customColor: "لون مخصص",
   penYellow: "أصفر",
   penRed: "أحمر",
   penBlue: "أزرق",
@@ -110,4 +111,9 @@ export const ar: Dict = {
   maximize: "تكبير",
   restore: "استعادة",
   close: "إغلاق",
+  pin: "تثبيت",
+  unpin: "إلغاء التثبيت",
+  reorder: "إعادة الترتيب",
+  collapseSidebar: "تصغير القائمة",
+  expandSidebar: "إظهار القائمة",
 };

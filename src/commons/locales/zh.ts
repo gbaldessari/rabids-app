@@ -35,6 +35,7 @@ export const zh: Dict = {
   select: "选择",
   color: "颜色",
   penInk: "墨色",
+  customColor: "自定义颜色",
   penYellow: "黄色",
   penRed: "红色",
   penBlue: "蓝色",
@@ -110,4 +111,9 @@ export const zh: Dict = {
   maximize: "最大化",
   restore: "还原",
   close: "关闭",
+  pin: "固定",
+  unpin: "取消固定",
+  reorder: "重新排序",
+  collapseSidebar: "收起菜单",
+  expandSidebar: "显示菜单",
 };

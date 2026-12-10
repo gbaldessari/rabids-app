@@ -35,6 +35,7 @@ export const nl: Dict = {
   select: "Selecteren",
   color: "Kleur",
   penInk: "Inkt",
+  customColor: "Eigen kleur",
   penYellow: "Geel",
   penRed: "Rood",
   penBlue: "Blauw",
@@ -110,4 +111,9 @@ export const nl: Dict = {
   maximize: "Maximaliseren",
   restore: "Herstellen",
   close: "Sluiten",
+  pin: "Vastmaken",
+  unpin: "Losmaken",
+  reorder: "Herschikken",
+  collapseSidebar: "Menu inklappen",
+  expandSidebar: "Menu tonen",
 };

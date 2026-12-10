@@ -199,6 +199,12 @@ function blowsFile(raw: string) {
 check(blowsFile('{"active":"a","boards":[]}'), "empty list");
 check(blowsFile('{"active":"nope","boards":[{"id":"a","title":""}]}'), "missing active");
 check(blowsFile('{"active":"a","boards":[{"id":"a","title":""},{"id":"a","title":"otra"}]}'), "duplicate board");
+const pinned = parseBoardFile(
+  '{"active":"b","boards":[{"id":"a","title":"uno"},{"id":"b","title":"dos","pinned":true},{"id":"c","title":"tres","pinned":false}]}',
+);
+check(pinned.boards.map((item) => item.id).join() === "b,a,c", "pinned first");
+check(pinned.boards[0].pinned === true && pinned.boards[1].pinned !== true, "pin flag");
+check(blowsFile('{"active":"a","boards":[{"id":"a","title":"","pinned":"x"}]}'), "bad pin");
 
 const legacy = memory();
 legacy.setItem(BOARD_KEY, JSON.stringify({ strokes: [], texts: [{ id: "t", x: 1, y: 2, text: "hola" }], images: [] }));

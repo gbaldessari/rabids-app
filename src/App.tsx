@@ -4,6 +4,8 @@ import {
   AudioLines,
   Download,
   LucideProvider,
+  PanelLeftClose,
+  PanelLeftOpen,
   PenLine,
   Settings as SettingsIcon,
   StickyNote,
@@ -28,6 +30,7 @@ import "./commons/styles/tail.css";
 
 type Tool = "passwords" | "audio" | "download" | "notes" | "board" | "settings";
 const TOOL_KEY = "rabids-tool";
+const SIDE_KEY = "rabids-sidebar";
 
 function savedTool(): Tool | null {
   const value = localStorage.getItem(TOOL_KEY);
@@ -111,6 +114,7 @@ function Shell() {
   const [tool, setTool] = useState<Tool>(() => savedTool() ?? "passwords");
   const [tune, setTune] = useState<{ kind: number; hue: number } | null>(null);
   const [view, setView] = useState<"list" | "detail">(() => (savedTool() ? "detail" : "list"));
+  const [slim, setSlim] = useState(() => localStorage.getItem(SIDE_KEY) === "min");
 
   useEffect(() => {
     const block = (event: DragEvent) => {
@@ -136,19 +140,35 @@ function Shell() {
   };
 
   return (
-    <div className="vault" data-view={view} data-tool={tool}>
+    <div className="vault" data-view={view} data-tool={tool} data-sidebar={slim ? "min" : "open"}>
       <aside className="sidebar">
         <div className="brand">
           <span className="logo" aria-hidden="true" />
           <span className="glitch" data-text="R.A.B.I.D.S">
             R.A.B.I.D.S
           </span>
+          <button
+            type="button"
+            className="icon-btn side-toggle"
+            aria-pressed={slim}
+            aria-label={slim ? t("expandSidebar") : t("collapseSidebar")}
+            data-tip={slim ? t("expandSidebar") : t("collapseSidebar")}
+            onClick={() => {
+              const next = !slim;
+              localStorage.setItem(SIDE_KEY, next ? "min" : "open");
+              setSlim(next);
+            }}
+          >
+            {slim ? <PanelLeftOpen /> : <PanelLeftClose />}
+          </button>
         </div>
         <nav aria-label={t("tools")} className="list">
           <p className="section-label">{t("mediaGroup")}</p>
           <button
             className={tool === "download" && tune ? "nav glitch-hit" : "nav"}
             aria-current={tool === "download"}
+            aria-label={t("downloadTool")}
+            data-tip={slim ? t("downloadTool") : undefined}
             onClick={() => open("download")}
           >
             <Download />
@@ -157,6 +177,8 @@ function Shell() {
           <button
             className={tool === "audio" && tune ? "nav glitch-hit" : "nav"}
             aria-current={tool === "audio"}
+            aria-label={t("audioTool")}
+            data-tip={slim ? t("audioTool") : undefined}
             onClick={() => open("audio")}
           >
             <AudioLines />
@@ -166,6 +188,8 @@ function Shell() {
           <button
             className={tool === "passwords" && tune ? "nav glitch-hit" : "nav"}
             aria-current={tool === "passwords"}
+            aria-label={t("generator")}
+            data-tip={slim ? t("generator") : undefined}
             onClick={() => open("passwords")}
           >
             <WandSparkles />
@@ -175,6 +199,8 @@ function Shell() {
           <button
             className={tool === "notes" && tune ? "nav glitch-hit" : "nav"}
             aria-current={tool === "notes"}
+            aria-label={t("notesTool")}
+            data-tip={slim ? t("notesTool") : undefined}
             onClick={() => open("notes")}
           >
             <StickyNote />
@@ -183,6 +209,8 @@ function Shell() {
           <button
             className={tool === "board" && tune ? "nav glitch-hit" : "nav"}
             aria-current={tool === "board"}
+            aria-label={t("boardTool")}
+            data-tip={slim ? t("boardTool") : undefined}
             onClick={() => open("board")}
           >
             <PenLine />
@@ -190,7 +218,7 @@ function Shell() {
           </button>
         </nav>
         <div className="sidebar-footer">
-          <button className="nav" title={t("settings")} aria-current={tool === "settings"} onClick={() => open("settings")}>
+          <button className="nav" aria-label={t("settings")} data-tip={t("settings")} aria-current={tool === "settings"} onClick={() => open("settings")}>
             <SettingsIcon />
             <span>{t("settings")}</span>
           </button>

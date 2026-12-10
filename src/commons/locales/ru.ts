@@ -35,6 +35,7 @@ export const ru: Dict = {
   select: "Выделить",
   color: "Цвет",
   penInk: "Чернила",
+  customColor: "Свой цвет",
   penYellow: "Жёлтый",
   penRed: "Красный",
   penBlue: "Синий",
@@ -110,4 +111,9 @@ export const ru: Dict = {
   maximize: "Развернуть",
   restore: "Восстановить",
   close: "Закрыть",
+  pin: "Закрепить",
+  unpin: "Открепить",
+  reorder: "Изменить порядок",
+  collapseSidebar: "Свернуть меню",
+  expandSidebar: "Показать меню",
 };

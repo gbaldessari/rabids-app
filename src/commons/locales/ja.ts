@@ -35,6 +35,7 @@ export const ja: Dict = {
   select: "選択",
   color: "色",
   penInk: "インク",
+  customColor: "カスタムカラー",
   penYellow: "黄",
   penRed: "赤",
   penBlue: "青",
@@ -110,4 +111,9 @@ export const ja: Dict = {
   maximize: "最大化",
   restore: "元のサイズに戻す",
   close: "閉じる",
+  pin: "ピン留め",
+  unpin: "ピンを外す",
+  reorder: "並べ替え",
+  collapseSidebar: "メニューを最小化",
+  expandSidebar: "メニューを表示",
 };

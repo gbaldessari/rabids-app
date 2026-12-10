@@ -35,6 +35,7 @@ export const ko: Dict = {
   select: "선택",
   color: "색상",
   penInk: "잉크",
+  customColor: "사용자 색",
   penYellow: "노랑",
   penRed: "빨강",
   penBlue: "파랑",
@@ -110,4 +111,9 @@ export const ko: Dict = {
   maximize: "최대화",
   restore: "이전 크기로",
   close: "닫기",
+  pin: "고정",
+  unpin: "고정 해제",
+  reorder: "순서 바꾸기",
+  collapseSidebar: "메뉴 접기",
+  expandSidebar: "메뉴 표시",
 };

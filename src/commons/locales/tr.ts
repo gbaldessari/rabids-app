@@ -35,6 +35,7 @@ export const tr: Dict = {
   select: "Seç",
   color: "Renk",
   penInk: "Mürekkep",
+  customColor: "Özel renk",
   penYellow: "Sarı",
   penRed: "Kırmızı",
   penBlue: "Mavi",
@@ -110,4 +111,9 @@ export const tr: Dict = {
   maximize: "Ekranı kapla",
   restore: "Önceki boyut",
   close: "Kapat",
+  pin: "Sabitle",
+  unpin: "Sabitlemeyi kaldır",
+  reorder: "Yeniden sırala",
+  collapseSidebar: "Menüyü küçült",
+  expandSidebar: "Menüyü göster",
 };

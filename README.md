@@ -67,11 +67,11 @@ Selecting the password and copying it with Ctrl+C or the right-click menu copies
 
 ### Notes
 
-**New note** adds a card. Each card has a title and text. Changes are saved as you type. The trash button deletes the card.
+**New note** adds a card. Each card has a title and text. Changes are saved as you type. Drag the grip, or focus it and press the up and down arrows, to reorder. Pin keeps a note above the others. The trash button deletes the card.
 
 ### Board
 
-Each board has a name. The tabs above it open, add, and delete boards.
+Each board has a name and sits in the list beside the page. Drag a row, or focus its grip and press the up and down arrows, to reorder. Pin keeps a board at the top. The list can collapse. New board adds one. The trash button deletes the open board, and the last one stays.
 
 | Tool | Use |
 | --- | --- |

@@ -6,30 +6,193 @@
   min-height: 0;
 }
 
+.slate-work {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.slate-body {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
 .slate-tools {
   align-items: center;
 }
 
-.slate-boards {
+.board-side {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  width: 220px;
+  min-height: 0;
+  padding: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--sidebar);
+  transition: width 0.34s var(--ease), padding 0.34s var(--ease);
 }
 
-.slate-boards button,
-.slate-boards input {
+.board-side[data-min="true"] {
+  width: 48px;
+}
+
+.board-side-head {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.board-side-head .side-toggle {
+  grid-column: 1;
+  grid-row: 1;
+  margin-inline-start: 0;
+  justify-self: center;
+}
+
+.board-side-head .section-label {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  padding: 0 4px;
+}
+
+.board-side > .primary,
+.board-side > .danger {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  padding: 6px;
+  overflow: hidden;
+}
+
+.board-side > .primary svg,
+.board-side > .danger svg {
+  flex: none;
+}
+
+.board-side-head .section-label,
+.board-side > .primary span,
+.board-side > .danger span {
+  min-width: 0;
   max-width: 180px;
   overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: max-width 0.34s var(--ease), opacity 0.2s var(--ease);
 }
 
-.slate-boards input {
-  width: 140px;
-  padding: 8px 10px;
-  border: 1px solid var(--accent);
+.board-side[data-min="true"] .board-side-head .section-label,
+.board-side[data-min="true"] > .primary span,
+.board-side[data-min="true"] > .danger span {
+  max-width: 0;
+  opacity: 0;
+}
+
+.board-side-list,
+.board-side > .danger {
+  transition: opacity 0.22s var(--ease);
+}
+
+.board-side[data-min="true"] .board-side-list,
+.board-side[data-min="true"] > .danger {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.board-side-list {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 4px;
+  align-self: flex-start;
+  width: 202px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+}
+
+.board-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
   border-radius: 8px;
-  background: var(--field);
+}
+
+.board-row[data-split="true"] {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.board-row[data-current="true"] {
+  background: var(--accent-soft);
+}
+
+.board-row[data-over="true"] {
+  outline: 2px solid var(--accent-text);
+}
+
+.board-row:hover {
+  background: var(--field-hover);
+}
+
+.board-row[data-current="true"]:hover {
+  background: var(--accent-soft);
+}
+
+.board-row .icon-btn {
+  flex: none;
+}
+
+.board-row .icon-btn[aria-pressed="true"] {
+  color: var(--gold);
+}
+
+.board-name,
+.board-row input {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: start;
+}
+
+.board-name {
+  justify-content: flex-start;
+  padding: 6px 4px;
+  border-color: transparent;
+  background: transparent;
+  font-weight: 600;
+}
+
+.board-name:hover:not(:disabled) {
+  border-color: transparent;
+  background: transparent;
+}
+
+.board-row input {
+  width: auto;
+  padding: 6px 4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-weight: 600;
 }
 
 .slate-zoom {
@@ -80,10 +243,21 @@
 
 .rgb {
   grid-column: 1 / -1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 4px;
   margin-top: 4px;
+}
+
+.rgb .swatch {
+  grid-row: 1 / span 3;
+}
+
+button.swatch.empty {
+  background: transparent;
+  border-style: dashed;
 }
 
 .rgb label {
@@ -100,15 +274,15 @@
   height: 14px;
 }
 
-.rgb label:nth-child(1) input {
+.rgb label:nth-of-type(1) input {
   accent-color: #ee0000;
 }
 
-.rgb label:nth-child(2) input {
+.rgb label:nth-of-type(2) input {
   accent-color: #00aa00;
 }
 
-.rgb label:nth-child(3) input {
+.rgb label:nth-of-type(3) input {
   accent-color: #0088ff;
 }
 

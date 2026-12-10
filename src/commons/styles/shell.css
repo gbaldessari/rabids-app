@@ -411,6 +411,24 @@ button.big {
   animation: pop 0.35s var(--ease);
 }
 
+.grip {
+  cursor: var(--cur-grab);
+  touch-action: none;
+}
+
+html[data-reordering],
+html[data-reordering] * {
+  cursor: var(--cur-grabbing) !important;
+}
+
+.side-toggle {
+  margin-inline-start: auto;
+}
+
+[dir="rtl"] .side-toggle svg {
+  scale: -1 1;
+}
+
 .regenerate:active:not(:disabled) svg {
   transform: rotate(120deg);
   transition: transform 0.2s var(--ease);
@@ -851,6 +869,7 @@ input[type="range"] {
 }
 
 .brand {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1012,6 +1031,93 @@ input[type="range"] {
 
 .nav[aria-current="true"] svg {
   color: var(--accent-text);
+}
+
+@media (min-width: 761px) {
+  .vault {
+    transition: grid-template-columns 0.34s var(--ease);
+  }
+
+  .sidebar {
+    transition: padding 0.34s var(--ease);
+  }
+
+  .brand .glitch {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    transition: opacity 0.24s var(--ease);
+  }
+
+  .nav {
+    min-width: 0;
+    overflow: hidden;
+    transition: padding 0.34s var(--ease);
+  }
+
+  .nav > span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    transition: opacity 0.24s var(--ease);
+  }
+
+  .list .section-label {
+    max-height: 48px;
+    overflow: hidden;
+    transition:
+      max-height 0.34s var(--ease),
+      opacity 0.2s var(--ease),
+      margin 0.34s var(--ease),
+      padding 0.34s var(--ease);
+  }
+
+  .vault[data-sidebar="min"] {
+    grid-template-columns: 76px 1fr;
+  }
+
+  .vault[data-sidebar="min"] .sidebar {
+    padding-inline: 8px;
+  }
+
+  .vault[data-sidebar="min"] .brand {
+    justify-content: center;
+    gap: 4px;
+    padding-inline: 0;
+  }
+
+  .vault[data-sidebar="min"] .brand .glitch {
+    position: absolute;
+    width: 0;
+    height: 0;
+    flex: none;
+    margin: 0;
+    pointer-events: none;
+  }
+
+  .vault[data-sidebar="min"] .side-toggle {
+    margin-inline-start: 0;
+    flex: none;
+  }
+
+  .vault[data-sidebar="min"] .brand .glitch,
+  .vault[data-sidebar="min"] .nav > span {
+    opacity: 0;
+  }
+
+  .vault[data-sidebar="min"] .list .section-label {
+    max-height: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    opacity: 0;
+  }
+
+  .vault[data-sidebar="min"] .nav {
+    padding-inline: 22px;
+  }
 }
 
 main {

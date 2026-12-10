@@ -20,3 +20,6 @@ check(blows("{"), "broken");
 check(blows('{"id":"a"}'), "object");
 check(blows('[{"id":"","title":"","body":""}]'), "blank id");
 check(blows('[{"id":"a","title":"","body":""},{"id":"a","title":"","body":""}]'), "duplicate");
+const ordered = parseNotes('[{"id":"a","title":"","body":""},{"id":"b","title":"Fija","body":"x","pinned":true}]');
+check(ordered[0].id === "b" && ordered[0].pinned === true && ordered[1].pinned === false, "pinned first");
+check(blows('[{"id":"a","title":"","body":"","pinned":1}]'), "bad pin");

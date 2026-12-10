@@ -1,7 +1,7 @@
 import { PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { ArrowUpRight, ChevronDown, Circle, CircleAlert, CircleCheck, Eraser, ImagePlus, Minus, MousePointer2, PaintBucket, Pencil, Plus, Redo2, Square, Trash2, Type, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Circle, CircleAlert, CircleCheck, Eraser, GripVertical, ImagePlus, Minus, MousePointer2, PaintBucket, PanelLeftClose, PanelLeftOpen, Pencil, Pin, Plus, Redo2, Square, Trash2, Type, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import {
   Board,
   BoardFile,
@@ -43,6 +43,8 @@ import {
 } from "../../services/board/board";
 import { deleteBoardImage, getBoardImage, putBoardImage } from "../../services/board/boardImages";
 import { inApp } from "../../commons/command";
+import { moveWithin, setPinned } from "../../commons/order";
+import { useReorder } from "../../commons/useReorder";
 import { dropHits, firstAccepted } from "../../commons/dropHit";
 import { useI18n } from "../../commons/i18n";import { Figure } from "./subcomponents/Figure";
 import { Ink } from "./subcomponents/Ink";
@@ -52,6 +54,7 @@ import "./board.css";
 
 const IMAGE_LIMIT = 8 * 1024 * 1024;
 const BOARD_CLIP = "application/x-rabids-board";
+const BOARD_SIDE_KEY = "rabids-board-side";
 const IMAGE_EXT = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "ico"] as const;
 const PALETTE = [
   "#000000", "#7f7f7f", "#880000", "#ee0000", "#ff8800", "#ffff00", "#00aa00", "#00cc88",
@@ -134,6 +137,7 @@ export function BoardPage() {
   const [shapeTool, setShapeTool] = useState<ShapeTool>("rect");
   const [menu, setMenu] = useState<null | "brush" | "shape" | "color">(null);
   const [color, setColor] = useState(themeColor);
+  const [custom, setCustom] = useState<string | null>(null);
   const [draft, setDraft] = useState<Stroke | null>(null);
   const [shapeDraft, setShapeDraft] = useState<BoardShape | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -143,6 +147,7 @@ export function BoardPage() {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [failed, setFailed] = useState(false);
   const [imageError, setImageError] = useState("");
+  const [sideMin, setSideMin] = useState(() => localStorage.getItem(BOARD_SIDE_KEY) === "min");
   const view = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -167,6 +172,7 @@ export function BoardPage() {
   const bodyBrokenRef = useRef(bodyBroken);
   const titleRef = useRef<HTMLInputElement>(null);
   const focusTitle = useRef(false);
+  const reorder = useReorder(file.boards, (boards) => writeFile({ ...fileRef.current, boards }));
   boardRef.current = board;
   fileRef.current = file;
   bodyBrokenRef.current = bodyBroken;
@@ -196,6 +202,7 @@ export function BoardPage() {
     if (!focusTitle.current) return;
     focusTitle.current = false;
     titleRef.current?.focus();
+    titleRef.current?.scrollIntoView({ block: "nearest" });
   }, [file.active]);
 
   useEffect(() => {
@@ -773,6 +780,10 @@ export function BoardPage() {
       setFailed(true);
       return;
     }
+    if (sideMin) {
+      localStorage.setItem(BOARD_SIDE_KEY, "open");
+      setSideMin(false);
+    }
     focusTitle.current = true;
     showBoard(next, false);
     put(emptyBoard());
@@ -825,6 +836,41 @@ export function BoardPage() {
         for (const id of doomed) if (!elsewhere.has(id)) void deleteBoardImage(id).catch(() => {});
       }
     }
+  }
+
+  function writeFile(next: BoardFile) {
+    try {
+      saveBoardFile(next);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+      return;
+    }
+    fileRef.current = next;
+    setFile(next);
+  }
+
+  function pinBoard(id: string) {
+    if (catalogBroken) return;
+    const item = file.boards.find((entry) => entry.id === id);
+    if (!item) return;
+    const boards = setPinned(file.boards, id, !item.pinned);
+    if (boards === file.boards) return;
+    writeFile({ ...file, boards });
+  }
+
+  function nudgeBoard(id: string, delta: number) {
+    const index = file.boards.findIndex((item) => item.id === id);
+    const target = file.boards[index + delta];
+    if (!target) return;
+    const boards = moveWithin(file.boards, id, target.id);
+    if (boards !== file.boards) writeFile({ ...file, boards });
+  }
+
+  function toggleSide() {
+    const next = !sideMin;
+    localStorage.setItem(BOARD_SIDE_KEY, next ? "min" : "open");
+    setSideMin(next);
   }
 
   function removeImage(id: string) {
@@ -981,6 +1027,7 @@ export function BoardPage() {
   }
 
   const regions = fillRegions(board);
+  const firstFree = file.boards.findIndex((item) => !item.pinned);
 
   return (
     <section
@@ -998,35 +1045,7 @@ export function BoardPage() {
         void addImage(dropped);
       }}
     >
-      {!catalogBroken && (
-        <div className="slate-boards" role="tablist" aria-label={t("boards")}>
-          {file.boards.map((item) =>
-            item.id === file.active ? (
-              <input
-                key={item.id}
-                ref={titleRef}
-                role="tab"
-                aria-selected="true"
-                aria-label={t("boardTitle")}
-                placeholder={t("untitled")}
-                value={item.title}
-                onChange={(event) => renameBoard(event.target.value)}
-              />
-            ) : (
-              <button key={item.id} type="button" role="tab" aria-selected="false" onClick={() => openBoard(item.id)}>
-                {item.title.trim() || t("untitled")}
-              </button>
-            ),
-          )}
-          <button type="button" onClick={addBoard}>
-            <Plus />
-            {t("newBoard")}
-          </button>
-          <button type="button" aria-label={t("deleteBoard")} title={t("deleteBoard")} disabled={bodyBroken || file.boards.length < 2} onClick={deleteBoard}>
-            <Trash2 />
-          </button>
-        </div>
-      )}
+      <div className="slate-work">
       <div className="row slate-tools" role="toolbar" aria-label={t("boardTool")} ref={tools}>
         <span className="tool-split">
           <button type="button" aria-pressed={mode === brushMode} disabled={broken} onClick={() => setMode(brushMode)}>
@@ -1091,6 +1110,20 @@ export function BoardPage() {
                 <button key={value} type="button" className="swatch" style={{ background: value }} aria-label={value} title={value} aria-pressed={color === value} onClick={() => { setColor(value); setMenu(null); }} />
               ))}
               <div className="rgb">
+                <button
+                  type="button"
+                  className={custom ? "swatch" : "swatch empty"}
+                  style={custom ? { background: custom } : undefined}
+                  aria-label={t("customColor")}
+                  data-tip={t("customColor")}
+                  aria-pressed={custom != null && color === custom}
+                  disabled={custom == null}
+                  onClick={() => {
+                    if (!custom) return;
+                    setColor(custom);
+                    setMenu(null);
+                  }}
+                />
                 {(["R", "G", "B"] as const).map((channel, index) => (
                   <label key={channel}>
                     <span>{channel}</span>
@@ -1103,7 +1136,9 @@ export function BoardPage() {
                       onChange={(event) => {
                         const next = channels(color);
                         next[index] = Number(event.target.value);
-                        setColor(fromChannels(next[0], next[1], next[2]));
+                        const mixed = fromChannels(next[0], next[1], next[2]);
+                        setCustom(mixed);
+                        setColor(mixed);
                       }}
                     />
                   </label>
@@ -1188,6 +1223,92 @@ export function BoardPage() {
           {notice.error ? <CircleAlert /> : <CircleCheck />}
           {notice.text}
         </p>
+      )}
+      <div className="slate-body">
+      {!catalogBroken && (
+        <aside className="board-side" data-min={sideMin} aria-label={t("boards")}>
+          <div className="board-side-head">
+            <p className="section-label">{t("boards")}</p>
+            <button
+              type="button"
+              className="icon-btn side-toggle"
+              aria-pressed={sideMin}
+              aria-label={sideMin ? t("expandSidebar") : t("collapseSidebar")}
+              data-tip={sideMin ? t("expandSidebar") : t("collapseSidebar")}
+              onClick={toggleSide}
+            >
+              {sideMin ? <PanelLeftOpen /> : <PanelLeftClose />}
+            </button>
+          </div>
+          <button type="button" className="primary" aria-label={t("newBoard")} data-tip={sideMin ? t("newBoard") : undefined} onClick={addBoard}>
+            <Plus />
+            <span>{t("newBoard")}</span>
+          </button>
+          <div className="board-side-list" role="list" data-order-scope="" aria-hidden={sideMin || undefined}>
+                {file.boards.map((item, index) => (
+                  <div
+                    key={item.id}
+                    role="listitem"
+                    className="board-row"
+                    data-order-id={item.id}
+                    data-current={item.id === file.active || undefined}
+                    data-pinned={item.pinned || undefined}
+                    data-over={reorder.over === item.id || undefined}
+                    data-split={index === firstFree && firstFree > 0 || undefined}
+                  >
+                    <button
+                      type="button"
+                      className="icon-btn grip"
+                      aria-label={t("reorder")}
+                      data-tip={t("reorder")}
+                      onPointerDown={(event) => reorder.down(event, item.id)}
+                      onKeyDown={(event) => {
+                        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+                        event.preventDefault();
+                        nudgeBoard(item.id, event.key === "ArrowUp" ? -1 : 1);
+                      }}
+                    >
+                      <GripVertical />
+                    </button>
+                    {item.id === file.active ? (
+                      <input
+                        ref={titleRef}
+                        aria-label={t("boardTitle")}
+                        placeholder={t("untitled")}
+                        value={item.title}
+                        onChange={(event) => renameBoard(event.target.value)}
+                      />
+                    ) : (
+                      <button type="button" className="board-name" onClick={() => openBoard(item.id)}>
+                        {item.title.trim() || t("untitled")}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-pressed={Boolean(item.pinned)}
+                      aria-label={item.pinned ? t("unpin") : t("pin")}
+                      data-tip={item.pinned ? t("unpin") : t("pin")}
+                      onClick={() => pinBoard(item.id)}
+                    >
+                      <Pin />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="danger"
+                aria-label={t("deleteBoard")}
+                data-tip={t("deleteBoard")}
+                aria-hidden={sideMin || undefined}
+                disabled={bodyBroken || file.boards.length < 2}
+                onClick={deleteBoard}
+              >
+                <Trash2 />
+                <span>{t("deleteBoard")}</span>
+              </button>
+        </aside>
       )}
       <div
         className="slate-view"
@@ -1295,6 +1416,8 @@ export function BoardPage() {
           )}
         </div>
         </div>
+      </div>
+      </div>
       </div>
     </section>
   );
