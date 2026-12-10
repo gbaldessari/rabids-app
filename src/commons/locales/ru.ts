@@ -68,7 +68,7 @@ export const ru: Dict = {
   showFile: "Показать файл",
   downloadCancelled: "Загрузка отменена",
   desktopOnly: "Это работает в окне R.A.B.I.D.S, а не в браузере.",
-  chooseAudio: "Выбрать аудио",
+  chooseAudio: "Выбрать аудио или видео",
   autoLang: "Автоматически",
   transcribe: "Расшифровать",
   transcribing: "Расшифровка…",

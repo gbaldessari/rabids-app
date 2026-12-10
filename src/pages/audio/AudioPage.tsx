@@ -4,7 +4,7 @@ import { commandError, Notice, toast } from "../../commons/command";
 import { Message } from "../../commons/components/Message";
 import { useFileDrop } from "../../commons/hooks/useFileDrop";
 import { LANG_NAMES, LANGS, useI18n } from "../../commons/i18n";
-import { AUDIO_EXT, AudioLang, pickAudio, Transcript, transcribeAudio } from "../../services/audio/audio.service";
+import { AudioLang, MEDIA_EXT, pickAudio, Transcript, transcribeAudio } from "../../services/audio/audio.service";
 import "./audio.css";
 
 function clock(seconds: number) {
@@ -31,7 +31,7 @@ export function AudioPage() {
     setNotice(null);
   }
 
-  const hot = useFileDrop(zone, AUDIO_EXT, take, () => setNotice({ text: t("wrongFile"), error: true }), !busy);
+  const hot = useFileDrop(zone, MEDIA_EXT, take, () => setNotice({ text: t("wrongFile"), error: true }), !busy);
 
   async function pick() {
     try {

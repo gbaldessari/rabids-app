@@ -68,7 +68,7 @@ export const tr: Dict = {
   showFile: "Dosyayı göster",
   downloadCancelled: "İndirme iptal edildi",
   desktopOnly: "Bu, tarayıcıda değil R.A.B.I.D.S penceresinde çalışır.",
-  chooseAudio: "Ses seç",
+  chooseAudio: "Ses veya video seç",
   autoLang: "Otomatik",
   transcribe: "Yazıya dök",
   transcribing: "Yazıya dökülüyor…",

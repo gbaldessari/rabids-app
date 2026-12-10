@@ -68,7 +68,7 @@ export const ja: Dict = {
   showFile: "ファイルを表示",
   downloadCancelled: "ダウンロードをキャンセルしました",
   desktopOnly: "これは R.A.B.I.D.S のウィンドウで動作します。ブラウザーでは動作しません。",
-  chooseAudio: "音声を選択",
+  chooseAudio: "音声または動画を選択",
   autoLang: "自動",
   transcribe: "文字起こし",
   transcribing: "文字起こし中…",

@@ -68,7 +68,7 @@ export const pt: Dict = {
   showFile: "Mostrar arquivo",
   downloadCancelled: "Download cancelado",
   desktopOnly: "Isto funciona na janela do R.A.B.I.D.S, não no navegador.",
-  chooseAudio: "Escolher áudio",
+  chooseAudio: "Escolher áudio ou vídeo",
   autoLang: "Automático",
   transcribe: "Transcrever",
   transcribing: "Transcrevendo…",

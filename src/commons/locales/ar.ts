@@ -68,7 +68,7 @@ export const ar: Dict = {
   showFile: "إظهار الملف",
   downloadCancelled: "أُلغي التنزيل",
   desktopOnly: "يعمل هذا في نافذة \u2066R.A.B.I.D.S\u2069، وليس في المتصفح.",
-  chooseAudio: "اختيار ملف صوتي",
+  chooseAudio: "اختيار صوت أو فيديو",
   autoLang: "تلقائي",
   transcribe: "تفريغ",
   transcribing: "جارٍ التفريغ…",

@@ -1,6 +1,6 @@
 """Transcribe a local audio file on the GPU.
 
-Usage: transcribe <audio> [--lang es]
+Usage: transcribe <audio-or-video> [--lang es]
 
 PyAV stays at 17.0.1. Version 19 removed metadata_errors and faster-whisper
 cannot open the file.
@@ -45,7 +45,7 @@ def main() -> None:
         lang = args[i + 1]
         del args[i : i + 2]
     if len(args) != 1:
-        print("uso: transcribe <audio> [--lang es]", file=sys.stderr)
+        print("uso: transcribe <audio-o-video> [--lang es]", file=sys.stderr)
         sys.exit(2)
 
     model = WhisperModel("large-v3", device="cuda", compute_type="float16")

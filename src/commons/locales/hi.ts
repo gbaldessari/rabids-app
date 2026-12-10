@@ -68,7 +68,7 @@ export const hi: Dict = {
   showFile: "फ़ाइल दिखाएँ",
   downloadCancelled: "डाउनलोड रद्द हुआ",
   desktopOnly: "यह R.A.B.I.D.S की विंडो में चलता है, ब्राउज़र में नहीं।",
-  chooseAudio: "ऑडियो चुनें",
+  chooseAudio: "ऑडियो या वीडियो चुनें",
   autoLang: "अपने आप",
   transcribe: "ट्रांसक्राइब करें",
   transcribing: "ट्रांसक्राइब हो रहा है…",

@@ -49,7 +49,7 @@ Without ffmpeg, video comes as a single file that already has sound, which is of
 
 ### Transcript
 
-1. **Choose audio**, or drag the file onto the panel. The file can be ogg, opus, mp3, wav, m4a, webm, or flac. WhatsApp voice notes are ogg or opus.
+1. **Choose audio or video**, or drag the file onto the panel. Audio can be ogg, opus, mp3, wav, m4a, flac, or webm. Video can be mp4, m4v, mov, mkv, avi, wmv, flv, mpeg, mpg, or 3gp: the audio track is read from the file. WhatsApp voice notes are ogg or opus.
 2. Choose the language: automatic or one of the 15 app languages (see Settings).
 3. **Transcribe**.
 

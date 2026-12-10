@@ -68,7 +68,7 @@ export const nl: Dict = {
   showFile: "Bestand tonen",
   downloadCancelled: "Download geannuleerd",
   desktopOnly: "Dit werkt in het venster van R.A.B.I.D.S, niet in de browser.",
-  chooseAudio: "Audio kiezen",
+  chooseAudio: "Audio of video kiezen",
   autoLang: "Automatisch",
   transcribe: "Transcriberen",
   transcribing: "Bezig met transcriberen…",

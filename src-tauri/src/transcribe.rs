@@ -9,7 +9,11 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::{err, i18n, no_window, tail_text};
 
-const AUDIO_EXT: &[&str] = &["ogg", "opus", "mp3", "wav", "m4a", "webm", "flac"];
+// PyAV, which faster-whisper uses, reads the audio track inside the container.
+const MEDIA_EXT: &[&str] = &[
+    "ogg", "opus", "mp3", "wav", "m4a", "flac", "webm", "mp4", "m4v", "mov", "mkv", "avi", "wmv", "flv", "mpeg", "mpg",
+    "3gp",
+];
 
 #[derive(Serialize)]
 pub(crate) struct TranscriptSegment {
@@ -32,7 +36,7 @@ pub(crate) async fn pick_audio(window: WebviewWindow) -> Result<Option<String>, 
         .dialog()
         .file()
         .set_parent(&window)
-        .add_filter(i18n::tr("Audio", "Audio"), AUDIO_EXT)
+        .add_filter(i18n::tr("Audio o video", "Audio or video"), MEDIA_EXT)
         .blocking_pick_file()
     else {
         return Ok(None);
@@ -57,14 +61,14 @@ pub(crate) async fn transcribe_audio(path: String, lang: String) -> Result<Trans
 fn transcribe_file(path: &str, lang: &str) -> Result<Transcript, String> {
     let file = Path::new(path);
     let ext = file.extension().and_then(|e| e.to_str()).unwrap_or("");
-    if !AUDIO_EXT.iter().any(|ok| ok.eq_ignore_ascii_case(ext)) {
+    if !MEDIA_EXT.iter().any(|ok| ok.eq_ignore_ascii_case(ext)) {
         return Err(i18n::tr(
-            "El archivo tiene que ser ogg, opus, mp3, wav, m4a, webm o flac",
-            "The file must be ogg, opus, mp3, wav, m4a, webm, or flac",
+            "El archivo tiene que ser ogg, opus, mp3, wav, m4a, flac, webm, mp4, m4v, mov, mkv, avi, wmv, flv, mpeg, mpg o 3gp",
+            "The file must be ogg, opus, mp3, wav, m4a, flac, webm, mp4, m4v, mov, mkv, avi, wmv, flv, mpeg, mpg, or 3gp",
         ));
     }
     if !file.is_file() {
-        return Err(i18n::tr("No se encontró el audio", "Audio file not found"));
+        return Err(i18n::tr("No se encontró el archivo", "File not found"));
     }
     let mut cmd = Command::new("python");
     cmd.arg(whisper_script()?)
@@ -183,7 +187,14 @@ mod tests {
         assert_eq!(transcript.segments.len(), 2);
         assert!((transcript.segments[0].end - 2.4).abs() < 1e-9);
         assert_eq!(transcript.segments[1].text, "qué tal");
-        assert!(transcribe_file("nota.txt", "auto").is_err());
+        match transcribe_file("nota.txt", "auto") {
+            Err(message) => assert!(message.contains("ogg"), "{message}"),
+            Ok(_) => panic!("txt accepted"),
+        }
+        match transcribe_file("clip.mp4", "auto") {
+            Err(message) => assert!(message.contains("encontró"), "{message}"),
+            Ok(_) => panic!("missing mp4 accepted"),
+        }
         assert!(whisper_lang("es;rm").is_err());
         assert_eq!(whisper_lang("auto").unwrap(), None);
     }

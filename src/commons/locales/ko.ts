@@ -68,7 +68,7 @@ export const ko: Dict = {
   showFile: "파일 보기",
   downloadCancelled: "다운로드가 취소되었습니다",
   desktopOnly: "이 기능은 브라우저가 아니라 R.A.B.I.D.S 창에서 작동합니다.",
-  chooseAudio: "오디오 선택",
+  chooseAudio: "오디오 또는 동영상 선택",
   autoLang: "자동",
   transcribe: "받아쓰기",
   transcribing: "받아쓰는 중…",
