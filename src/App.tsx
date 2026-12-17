@@ -160,18 +160,14 @@ function Shell() {
     if (!inApp()) return;
     let unlisten = () => {};
     let dead = false;
-    let closing = false;
     void getCurrentWindow()
-      .onCloseRequested(async (event) => {
-        event.preventDefault();
-        if (closing) return;
-        closing = true;
+      .onCloseRequested(async () => {
         try {
           persistRef.current(toolRef.current, viewRef.current);
           // RMT: the close waits at most 4s for the file flush. Raise it if a large board misses the close.
           await Promise.race([flushStore(), new Promise((resolve) => setTimeout(resolve, 4000))]);
-        } finally {
-          await getCurrentWindow().destroy();
+        } catch {
+          // The window still closes.
         }
       })
       .then((fn) => {
