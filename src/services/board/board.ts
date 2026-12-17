@@ -1,4 +1,5 @@
 import { pinFirst } from "../../commons/order";
+import { disk } from "../store/store";
 
 export const BOARD_KEY = "rabids-board";
 export const BOARDS_KEY = "rabids-boards";
@@ -841,7 +842,7 @@ export function parseBoardFile(raw: string): BoardFile {
   return { active: file.active, boards: pinFirst(boards) };
 }
 
-export function loadBoardBody(id: string, store: Store = localStorage): { board: Board; broken: boolean } {
+export function loadBoardBody(id: string, store: Store = disk): { board: Board; broken: boolean } {
   const raw = store.getItem(boardBodyKey(id));
   if (raw == null) return { board: emptyBoard(), broken: false };
   try {
@@ -851,21 +852,21 @@ export function loadBoardBody(id: string, store: Store = localStorage): { board:
   }
 }
 
-// ponytail: localStorage tops out around 5 MB per key. One key per board, not one array of every drawing.
-export function saveBoardBody(id: string, board: Board, store: Store = localStorage) {
+// ponytail: one file per board, not one array of every drawing. A multi-megabyte board rewrites that file on each pause.
+export function saveBoardBody(id: string, board: Board, store: Store = disk) {
   store.setItem(boardBodyKey(id), JSON.stringify(board));
 }
 
-export function saveBoardFile(file: BoardFile, store: Store = localStorage) {
+export function saveBoardFile(file: BoardFile, store: Store = disk) {
   store.setItem(BOARDS_KEY, JSON.stringify(parseBoardFile(JSON.stringify(file))));
 }
 
-export function removeBoardBody(id: string, store: Store = localStorage) {
+export function removeBoardBody(id: string, store: Store = disk) {
   store.removeItem(boardBodyKey(id));
 }
 
 // Null means some other board could not be read, so its images must stay.
-export function imageIdsElsewhere(file: BoardFile, exceptId: string, store: Store = localStorage): Set<string> | null {
+export function imageIdsElsewhere(file: BoardFile, exceptId: string, store: Store = disk): Set<string> | null {
   const ids = new Set<string>();
   for (const entry of file.boards) {
     if (entry.id === exceptId) continue;
@@ -880,7 +881,7 @@ export function imageIdsElsewhere(file: BoardFile, exceptId: string, store: Stor
   return ids;
 }
 
-export function loadBoards(store: Store = localStorage): { file: BoardFile; broken: boolean } {
+export function loadBoards(store: Store = disk): { file: BoardFile; broken: boolean } {
   const raw = store.getItem(BOARDS_KEY);
   if (raw != null) {
     try {

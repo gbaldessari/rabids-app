@@ -3,6 +3,7 @@ mod i18n;
 mod password;
 mod platform;
 mod spell;
+mod store;
 mod transcribe;
 
 use std::{
@@ -219,7 +220,12 @@ pub fn run() {
             platform::startup_enabled,
             platform::set_startup_enabled,
             set_language,
-            spell_suggestions
+            spell_suggestions,
+            store::read_store,
+            store::write_store,
+            store::read_bytes,
+            store::write_bytes,
+            store::remove_store
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

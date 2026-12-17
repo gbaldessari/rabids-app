@@ -42,6 +42,7 @@ import {
   zoomScroll,
 } from "../../services/board/board";
 import { deleteBoardImage, getBoardImage, putBoardImage } from "../../services/board/boardImages";
+import { disk } from "../../services/store/store";
 import { inApp } from "../../commons/command";
 import { moveWithin, setPinned } from "../../commons/order";
 import { useReorder } from "../../commons/useReorder";
@@ -147,7 +148,7 @@ export function BoardPage() {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [failed, setFailed] = useState(false);
   const [imageError, setImageError] = useState("");
-  const [sideMin, setSideMin] = useState(() => localStorage.getItem(BOARD_SIDE_KEY) === "min");
+  const [sideMin, setSideMin] = useState(() => disk.getItem(BOARD_SIDE_KEY) === "min");
   const view = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -781,7 +782,7 @@ export function BoardPage() {
       return;
     }
     if (sideMin) {
-      localStorage.setItem(BOARD_SIDE_KEY, "open");
+      disk.setItem(BOARD_SIDE_KEY, "open");
       setSideMin(false);
     }
     focusTitle.current = true;
@@ -869,7 +870,7 @@ export function BoardPage() {
 
   function toggleSide() {
     const next = !sideMin;
-    localStorage.setItem(BOARD_SIDE_KEY, next ? "min" : "open");
+    disk.setItem(BOARD_SIDE_KEY, next ? "min" : "open");
     setSideMin(next);
   }
 

@@ -1,3 +1,5 @@
+import { disk } from "../services/store/store";
+
 const GHOSTS = 10;
 const LIFE_MS = 260;
 const GAP_PX = 14;
@@ -5,15 +7,20 @@ const HUE_STEP = 40;
 const CURSOR_URL = /url\("([^"]+)"\)\s+([\d.]+)\s+([\d.]+)/;
 const KEY = "rabids-trail";
 
-let enabled = localStorage.getItem(KEY) !== "off";
+let enabled: boolean | null = null;
 
-export function trailEnabled() {
+function on() {
+  if (enabled === null) enabled = disk.getItem(KEY) !== "off";
   return enabled;
 }
 
-export function setTrailEnabled(on: boolean) {
-  enabled = on;
-  localStorage.setItem(KEY, on ? "on" : "off");
+export function trailEnabled() {
+  return on();
+}
+
+export function setTrailEnabled(value: boolean) {
+  enabled = value;
+  disk.setItem(KEY, value ? "on" : "off");
 }
 
 /** Afterimages of the current cursor that fade behind the pointer, shifting hue each step. */
@@ -58,7 +65,7 @@ export function startTrail() {
   };
 
   const move = (event: PointerEvent) => {
-    if (!enabled || event.pointerType !== "mouse") return;
+    if (!on() || event.pointerType !== "mouse") return;
     pending = event;
     if (!frame) frame = requestAnimationFrame(spawn);
   };

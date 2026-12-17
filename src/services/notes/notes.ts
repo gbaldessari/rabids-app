@@ -1,4 +1,5 @@
 import { pinFirst } from "../../commons/order";
+import { disk } from "../store/store";
 
 export const NOTES_KEY = "rabids-notes";
 
@@ -25,13 +26,12 @@ export function parseNotes(raw: string | null): Note[] {
 
 export function loadNotes(): { notes: Note[]; broken: boolean } {
   try {
-    return { notes: parseNotes(localStorage.getItem(NOTES_KEY)), broken: false };
+    return { notes: parseNotes(disk.getItem(NOTES_KEY)), broken: false };
   } catch {
     return { notes: [], broken: true };
   }
 }
 
-// ponytail: localStorage tops out around 5 MB. Move this to a file in app data if notes outgrow it.
 export function saveNotes(notes: Note[]) {
-  localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
+  disk.setItem(NOTES_KEY, JSON.stringify(notes));
 }

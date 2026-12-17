@@ -4,6 +4,7 @@ import { commandError, Notice } from "../../commons/command";
 import { Message } from "../../commons/components/Message";
 import { useI18n } from "../../commons/i18n";
 import { AUDIO_QUALITIES, cancelDownload, DOWNLOAD_DIR, DownloadKind, DownloadProgress, downloadMedia, listenDownloadProgress, VIDEO_QUALITIES } from "../../services/download/download.service";
+import { disk } from "../../services/store/store";
 import { defaultDownloadDir, pickFolder, showInFolder } from "../../services/files/files.service";
 import { AUDIO_FORMATS, VIDEO_FORMATS } from "../../services/media/formats";
 
@@ -17,7 +18,7 @@ function progressLabel(progress: DownloadProgress | null, downloading: string, f
 export function DownloadPage() {
   const { t } = useI18n();
   const [url, setUrl] = useState("");
-  const [dir, setDir] = useState(() => localStorage.getItem(DOWNLOAD_DIR) ?? "");
+  const [dir, setDir] = useState(() => disk.getItem(DOWNLOAD_DIR) ?? "");
   const [kind, setKind] = useState<DownloadKind>("video");
   const [quality, setQuality] = useState("best");
   const [container, setContainer] = useState("mp4");
@@ -32,12 +33,12 @@ export function DownloadPage() {
   const running = useRef(false);
 
   useEffect(() => {
-    if (localStorage.getItem(DOWNLOAD_DIR)) return;
+    if (disk.getItem(DOWNLOAD_DIR)) return;
     defaultDownloadDir()
       .then((path) => {
         setDir((current) => {
           if (current) return current;
-          localStorage.setItem(DOWNLOAD_DIR, path);
+          disk.setItem(DOWNLOAD_DIR, path);
           return path;
         });
       })
@@ -64,7 +65,7 @@ export function DownloadPage() {
     try {
       const path = await pickFolder(dir);
       if (!path) return;
-      localStorage.setItem(DOWNLOAD_DIR, path);
+      disk.setItem(DOWNLOAD_DIR, path);
       setDir(path);
     } catch (err) {
       setNotice({ text: commandError(err, t("desktopOnly")), error: true });

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ArrowLeft,
   AudioLines,
@@ -16,6 +17,7 @@ import { EditMenu } from "./commons/components/EditMenu";
 import { TitleBar } from "./commons/components/TitleBar";
 import { Toast } from "./commons/components/Toast";
 import { Tooltip } from "./commons/components/Tooltip";
+import { inApp } from "./commons/command";
 import { applyCursorSize, startCursorGlitch } from "./commons/cursorGlitch";
 import { startTrail } from "./commons/trail";
 import "./commons/styles/shell.css";
@@ -26,14 +28,15 @@ import { DownloadPage } from "./pages/download/DownloadPage";
 import { NotesPage } from "./pages/notes/NotesPage";
 import { PasswordsPage } from "./pages/passwords/PasswordsPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
+import { disk, flushStore, ShellView, Tool } from "./services/store/store";
 import "./commons/styles/tail.css";
 
-type Tool = "passwords" | "audio" | "download" | "notes" | "board" | "settings";
 const TOOL_KEY = "rabids-tool";
+const VIEW_KEY = "rabids-view";
 const SIDE_KEY = "rabids-sidebar";
 
 function savedTool(): Tool | null {
-  const value = localStorage.getItem(TOOL_KEY);
+  const value = disk.getItem(TOOL_KEY);
   if (
     value === "passwords" ||
     value === "audio" ||
@@ -46,6 +49,14 @@ function savedTool(): Tool | null {
   }
   return null;
 }
+
+function localShell(): { tool: Tool; view: ShellView } | null {
+  const tool = savedTool();
+  if (!tool) return null;
+  const view: ShellView = disk.getItem(VIEW_KEY) === "list" ? "list" : "detail";
+  return { tool, view };
+}
+
 const BOOT_MS = 1800;
 
 export default function App() {
@@ -111,10 +122,27 @@ function Boot() {
 }
 function Shell() {
   const { t } = useI18n();
-  const [tool, setTool] = useState<Tool>(() => savedTool() ?? "passwords");
+  const initial = useState(() => localShell())[0];
+  const [tool, setTool] = useState<Tool>(initial?.tool ?? "passwords");
   const [tune, setTune] = useState<{ kind: number; hue: number } | null>(null);
-  const [view, setView] = useState<"list" | "detail">(() => (savedTool() ? "detail" : "list"));
-  const [slim, setSlim] = useState(() => localStorage.getItem(SIDE_KEY) === "min");
+  const [view, setView] = useState<ShellView>(initial?.view ?? "list");
+  const [slim, setSlim] = useState(() => disk.getItem(SIDE_KEY) === "min");
+  const toolRef = useRef(tool);
+  const viewRef = useRef(view);
+  toolRef.current = tool;
+  viewRef.current = view;
+
+  function persist(next: Tool, nextView: ShellView) {
+    try {
+      disk.setItem(TOOL_KEY, next);
+      disk.setItem(VIEW_KEY, nextView);
+    } catch {
+      // The preview can run out of webview storage. The desktop app writes files.
+    }
+  }
+
+  const persistRef = useRef(persist);
+  persistRef.current = persist;
 
   useEffect(() => {
     const block = (event: DragEvent) => {
@@ -128,10 +156,39 @@ function Shell() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!inApp()) return;
+    let unlisten = () => {};
+    let dead = false;
+    let closing = false;
+    void getCurrentWindow()
+      .onCloseRequested(async (event) => {
+        event.preventDefault();
+        if (closing) return;
+        closing = true;
+        try {
+          persistRef.current(toolRef.current, viewRef.current);
+          // RMT: the close waits at most 4s for the file flush. Raise it if a large board misses the close.
+          await Promise.race([flushStore(), new Promise((resolve) => setTimeout(resolve, 4000))]);
+        } finally {
+          await getCurrentWindow().destroy();
+        }
+      })
+      .then((fn) => {
+        if (dead) fn();
+        else unlisten = fn;
+      })
+      .catch(() => {});
+    return () => {
+      dead = true;
+      unlisten();
+    };
+  }, []);
+
   const open = (next: Tool) => {
-    localStorage.setItem(TOOL_KEY, next);
     setTool(next);
     setView("detail");
+    persist(next, "detail");
     setTune((prev) => {
       let kind = Math.floor(Math.random() * 15);
       if (prev && kind === prev.kind) kind = (kind + 1) % 15;
@@ -155,7 +212,7 @@ function Shell() {
             data-tip={slim ? t("expandSidebar") : t("collapseSidebar")}
             onClick={() => {
               const next = !slim;
-              localStorage.setItem(SIDE_KEY, next ? "min" : "open");
+              disk.setItem(SIDE_KEY, next ? "min" : "open");
               setSlim(next);
             }}
           >
@@ -225,7 +282,13 @@ function Shell() {
         </div>
       </aside>
       <main>
-        <button className="link back" onClick={() => setView("list")}>
+        <button
+          className="link back"
+          onClick={() => {
+            setView("list");
+            persist(tool, "list");
+          }}
+        >
           <ArrowLeft />
           {t("tools")}
         </button>

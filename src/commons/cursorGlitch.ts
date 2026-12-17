@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { disk } from "../services/store/store";
 import { Band, cursorPx, cursorSvg, glitchFrame, SIZE } from "./cursorShape";
 import cell from "./cursors/cell.svg?raw";
 import crosshair from "./cursors/crosshair.svg?raw";
@@ -54,7 +55,7 @@ function settle() {
 }
 
 export function savedCursorSize(): number | null {
-  const value = Number(localStorage.getItem(KEY));
+  const value = Number(disk.getItem(KEY));
   return value >= MIN_CURSOR && value <= MAX_CURSOR ? value : null;
 }
 
@@ -64,8 +65,8 @@ export function windowsCursorSize() {
 
 /** `null` follows the Windows pointer size. */
 export async function setCursorSize(value: number | null) {
-  if (value === null) localStorage.removeItem(KEY);
-  else localStorage.setItem(KEY, String(value));
+  if (value === null) disk.removeItem(KEY);
+  else disk.setItem(KEY, String(value));
   build(value ?? (await windowsCursorSize()));
 }
 

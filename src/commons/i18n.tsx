@@ -1,4 +1,5 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
+import { disk } from "../services/store/store";
 import { invoke } from "@tauri-apps/api/core";
 import { ar } from "./locales/ar";
 import { de } from "./locales/de";
@@ -290,7 +291,7 @@ export function systemLang(): Lang {
 }
 
 export function savedLangPref(): LangPref {
-  const value = localStorage.getItem(KEY);
+  const value = disk.getItem(KEY);
   return isLang(value) || value === "system" ? value : "system";
 }
 
@@ -323,7 +324,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, [lang]);
 
   const setPref = (next: LangPref) => {
-    localStorage.setItem(KEY, next);
+    disk.setItem(KEY, next);
     setPrefState(next);
   };
 

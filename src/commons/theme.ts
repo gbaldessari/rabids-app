@@ -1,11 +1,12 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { disk } from "../services/store/store";
 
 export type ThemePref = "system" | "light" | "dark";
 
 const KEY = "rabids-theme";
 
 export function savedTheme(): ThemePref {
-  const value = localStorage.getItem(KEY);
+  const value = disk.getItem(KEY);
   return value === "light" || value === "dark" ? value : "system";
 }
 
@@ -19,7 +20,7 @@ function resolved(pref: ThemePref): "light" | "dark" {
 
 /** Light is paper, dark is the black terminal. "System" follows Windows, including the title bar. */
 export function applyTheme(pref: ThemePref) {
-  localStorage.setItem(KEY, pref);
+  disk.setItem(KEY, pref);
   if (media && onScheme) media.removeEventListener("change", onScheme);
   media = null;
   onScheme = null;
