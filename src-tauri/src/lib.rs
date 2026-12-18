@@ -13,7 +13,8 @@ use std::{
     time::Duration,
 };
 
-use tauri::{Manager, RunEvent, WebviewWindow};
+use serde::{Deserialize, Serialize};
+use tauri::{Manager, PhysicalPosition, PhysicalSize, RunEvent, WebviewWindow, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
 pub(crate) fn err(e: impl ToString) -> String {
@@ -171,6 +172,105 @@ fn explorer_path(path: &Path) -> String {
     }
 }
 
+#[derive(Serialize, Deserialize)]
+struct WindowPlace {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    maximized: bool,
+}
+
+fn place_ok(place: &WindowPlace) -> bool {
+    place.width >= 380 && place.height >= 420 && place.width <= 10_000 && place.height <= 10_000
+}
+
+/// True when the saved rectangle meets a monitor work area, so a missing screen does not park the window off to the side.
+fn overlaps(x: i32, y: i32, w: u32, h: u32, mx: i32, my: i32, mw: u32, mh: u32) -> bool {
+    let (x2, y2) = (x.saturating_add(w as i32), y.saturating_add(h as i32));
+    let (mx2, my2) = (mx.saturating_add(mw as i32), my.saturating_add(mh as i32));
+    x < mx2 && x2 > mx && y < my2 && y2 > my
+}
+
+fn window_file(app: &tauri::AppHandle) -> Option<PathBuf> {
+    app.path().app_data_dir().ok().map(|dir| dir.join("window.json"))
+}
+
+fn read_window(app: &tauri::AppHandle) -> Option<WindowPlace> {
+    let text = std::fs::read_to_string(window_file(app)?).ok()?;
+    let place: WindowPlace = serde_json::from_str(&text).ok()?;
+    place_ok(&place).then_some(place)
+}
+
+fn save_window(app: &tauri::AppHandle, window: &WebviewWindow) {
+    if window.is_fullscreen().unwrap_or(false) {
+        return;
+    }
+    let Ok(maximized) = window.is_maximized() else {
+        return;
+    };
+    let mut place = read_window(app).unwrap_or(WindowPlace {
+        x: 0,
+        y: 0,
+        width: 960,
+        height: 640,
+        maximized: false,
+    });
+    place.maximized = maximized;
+    if !maximized {
+        let (Ok(pos), Ok(size)) = (window.outer_position(), window.outer_size()) else {
+            return;
+        };
+        if size.width < 380 || size.height < 420 {
+            return;
+        }
+        place.x = pos.x;
+        place.y = pos.y;
+        place.width = size.width;
+        place.height = size.height;
+    }
+    let Some(path) = window_file(app) else {
+        return;
+    };
+    let Ok(text) = serde_json::to_string(&place) else {
+        return;
+    };
+    let _ = store::write_atomic(&path, text.as_bytes());
+}
+
+fn restore_window(app: &tauri::AppHandle, window: &WebviewWindow) {
+    let Some(place) = read_window(app) else {
+        if let Ok(Some(monitor)) = window.current_monitor() {
+            let (area, size) = (monitor.work_area().size, window.outer_size().unwrap_or_default());
+            if size.width > area.width || size.height > area.height {
+                let _ = window.maximize();
+            }
+        }
+        return;
+    };
+    let monitors = window.available_monitors().unwrap_or_default();
+    let visible = monitors.iter().any(|monitor| {
+        let area = monitor.work_area();
+        overlaps(
+            place.x,
+            place.y,
+            place.width,
+            place.height,
+            area.position.x,
+            area.position.y,
+            area.size.width,
+            area.size.height,
+        )
+    });
+    let _ = window.set_size(PhysicalSize::new(place.width, place.height));
+    if visible {
+        let _ = window.set_position(PhysicalPosition::new(place.x, place.y));
+    }
+    if place.maximized {
+        let _ = window.maximize();
+    }
+}
+
 /// Opens the window and shows it if the UI never does.
 fn start_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     platform::remove_browser_host();
@@ -180,12 +280,7 @@ fn start_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     window.set_icon(tauri::image::Image::from_bytes(include_bytes!(
         "../icons/128x128.png"
     ))?)?;
-    if let Some(monitor) = window.current_monitor()? {
-        let (area, size) = (monitor.work_area().size, window.outer_size()?);
-        if size.width > area.width || size.height > area.height {
-            window.maximize()?;
-        }
-    }
+    restore_window(app.handle(), &window);
     // The UI shows the window once its theme is applied; this covers a UI that fails to load.
     thread::spawn(move || {
         thread::sleep(Duration::from_secs(3));
@@ -229,11 +324,21 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
-        .run(|_, event| {
-            if let RunEvent::Exit = event {
+        .run(|app, event| match event {
+            RunEvent::WindowEvent {
+                label,
+                event: WindowEvent::CloseRequested { .. },
+                ..
+            } => {
+                if let Some(window) = app.get_webview_window(label.as_str()) {
+                    save_window(app, &window);
+                }
+            }
+            RunEvent::Exit => {
                 password::clear_copied_secret();
                 download::cancel_download();
             }
+            _ => {}
         });
 }
 
@@ -251,6 +356,13 @@ mod tests {
             explorer_path(Path::new(r"\\?\UNC\server\share\a.mp4")),
             r"\\server\share\a.mp4"
         );
+    }
+
+    #[test]
+    fn window_meets_a_monitor() {
+        assert!(overlaps(10, 10, 200, 200, 0, 0, 800, 600));
+        assert!(!overlaps(2000, 10, 200, 200, 0, 0, 800, 600));
+        assert!(overlaps(-50, 10, 200, 200, 0, 0, 800, 600));
     }
 
     #[test]

@@ -43,7 +43,7 @@ fn store_path(app: &AppHandle, name: &str) -> Result<PathBuf, String> {
     Ok(app.path().app_data_dir().map_err(err)?.join(store_rel(name)?))
 }
 
-fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(err)?;
     }
