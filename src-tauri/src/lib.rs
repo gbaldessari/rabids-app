@@ -14,7 +14,7 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use tauri::{Manager, PhysicalPosition, PhysicalSize, RunEvent, WebviewWindow, WindowEvent};
+use tauri::{Manager, RunEvent, WebviewWindow, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
 pub(crate) fn err(e: impl ToString) -> String {
@@ -192,6 +192,30 @@ fn overlaps(x: i32, y: i32, w: u32, h: u32, mx: i32, my: i32, mw: u32, mh: u32) 
     x < mx2 && x2 > mx && y < my2 && y2 > my
 }
 
+/// Puts back the whole window rectangle as saved. `set_size` sizes the client area, and the borderless shadow frame shifts that by a few pixels.
+fn set_outer_rect(window: &WebviewWindow, place: &WindowPlace, move_too: bool) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER};
+    let Ok(handle) = window.hwnd() else {
+        return;
+    };
+    let mut flags = SWP_NOZORDER | SWP_NOACTIVATE;
+    if !move_too {
+        flags |= SWP_NOMOVE;
+    }
+    let _ = unsafe {
+        SetWindowPos(
+            HWND(handle.0 as _),
+            None,
+            place.x,
+            place.y,
+            place.width as i32,
+            place.height as i32,
+            flags,
+        )
+    };
+}
+
 fn window_file(app: &tauri::AppHandle) -> Option<PathBuf> {
     app.path().app_data_dir().ok().map(|dir| dir.join("window.json"))
 }
@@ -262,10 +286,7 @@ fn restore_window(app: &tauri::AppHandle, window: &WebviewWindow) {
             area.size.height,
         )
     });
-    let _ = window.set_size(PhysicalSize::new(place.width, place.height));
-    if visible {
-        let _ = window.set_position(PhysicalPosition::new(place.x, place.y));
-    }
+    set_outer_rect(window, &place, visible);
     if place.maximized {
         let _ = window.maximize();
     }
